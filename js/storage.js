@@ -197,6 +197,22 @@
     return await idbGet("images", String(code).trim().toUpperCase());
   }
 
+  function getImageDims(blob) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        resolve({ width: img.naturalWidth || img.width, height: img.naturalHeight || img.height });
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("Could not decode image file."));
+      };
+      img.src = url;
+    });
+  }
+
   function resizeToWebp(fileOrBlob, maxDim = 480, quality = 0.85) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(fileOrBlob);
@@ -244,6 +260,55 @@
     });
   }
 
+  async function importLegacyImageMap(legacyMap, baseUrl, onLog) {
+    const log = (msg) => { if (onLog) onLog(msg); };
+    const cleanBase = baseUrl.endsWith("/") ? baseUrl : baseUrl + "/";
+    const entries = Object.entries(legacyMap || {});
+    let imported = 0;
+    const failed = [];
+
+    log(`Migrating ${entries.length} image(s) from ${cleanBase}...`);
+
+    for (let i = 0; i < entries.length; i++) {
+      const [rawCode, relPath] = entries[i];
+      const code = String(rawCode || "").trim().toUpperCase();
+      const path = String(relPath || "").trim().replace(/^\/+/, "");
+      if (!code || !path) continue;
+
+      const fullUrl = new URL(path, cleanBase).href;
+      try {
+        const resp = await fetch(fullUrl);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const rawBlob = await resp.blob();
+
+        let finalBlob = rawBlob;
+        let dims;
+        if (rawBlob.type === "image/webp") {
+          dims = await getImageDims(rawBlob);
+          if (dims.width > 600 || dims.height > 600) {
+            const resized = await resizeToWebp(rawBlob, 480, 0.85);
+            finalBlob = resized.blob;
+            dims = { width: resized.width, height: resized.height };
+          }
+        } else {
+          const converted = await resizeToWebp(rawBlob, 480, 0.85);
+          finalBlob = converted.blob;
+          dims = { width: converted.width, height: converted.height };
+        }
+
+        await setPartImage(code, finalBlob, dims);
+        imported++;
+        log(`[${i + 1}/${entries.length}] ✓ Imported ${code} (${(finalBlob.size / 1024).toFixed(1)} KB)`);
+      } catch (err) {
+        failed.push({ code, path, error: err.message });
+        log(`[${i + 1}/${entries.length}] ✗ Failed ${code}: ${err.message}`);
+      }
+    }
+
+    log(`Done! Imported: ${imported}, Failed: ${failed.length}`);
+    return { imported, failed };
+  }
+
   function exportJsonFile(filename, dataObj) {
     const json = JSON.stringify(dataObj, null, 2);
     const blob = new Blob([json], { type: "application/json" });
@@ -287,7 +352,7 @@
     const token = state.settings.adminToken || "";
 
     if (!workerUrl) {
-      throw new Error("Set your Cloudflare Worker URL first (we will set this up in the next step).");
+      throw new Error("Set your Cloudflare Worker URL first.");
     }
     if (!token) {
       throw new Error("Enter your Admin Passkey first.");
@@ -296,24 +361,36 @@
     const pending = Array.from(state.pendingCodes);
     log(`Uploading ${pending.length} pending image(s)...`);
 
-    for (const code of pending) {
-      const meta = state.imageIndex.images[code];
-      const blob = await idbGet("images", code);
-      if (!meta || !blob) continue;
+    try {
+      for (let i = 0; i < pending.length; i++) {
+        const code = pending[i];
+        const meta = state.imageIndex.images[code];
+        const blob = await idbGet("images", code);
+        if (!meta || !blob) {
+          state.pendingCodes.delete(code);
+          continue;
+        }
 
-      const resp = await fetch(`${workerUrl}/api/image/${encodeURIComponent(meta.file)}`, {
-        method: "PUT",
-        headers: {
-          "Authorization": `Bearer ${token}`,
-          "Content-Type": blob.type || "image/webp"
-        },
-        body: blob
-      });
-      if (!resp.ok) {
-        const errTxt = await resp.text();
-        throw new Error(`Image upload failed for ${code}: ${resp.status} ${errTxt}`);
+        const resp = await fetch(`${workerUrl}/api/image/${encodeURIComponent(meta.file)}`, {
+          method: "PUT",
+          headers: {
+            "Authorization": `Bearer ${token}`,
+            "Content-Type": blob.type || "image/webp"
+          },
+          body: blob
+        });
+        if (!resp.ok) {
+          const errTxt = await resp.text();
+          throw new Error(`Image upload failed for ${code}: ${resp.status} ${errTxt}`);
+        }
+        state.pendingCodes.delete(code);
+        if ((i + 1) % 10 === 0) {
+          await idbPut("meta", "pendingCodes", Array.from(state.pendingCodes));
+        }
+        log(`  [${i + 1}/${pending.length}] ✓ Uploaded ${meta.file}`);
       }
-      log(`  ✓ Uploaded ${meta.file}`);
+    } finally {
+      await idbPut("meta", "pendingCodes", Array.from(state.pendingCodes));
     }
 
     log("Publishing stock-data.json & part-images.json...");
@@ -372,6 +449,7 @@
     getImageUrl,
     getImageBlob,
     resizeToWebp,
+    importLegacyImageMap,
     exportJsonFile,
     exportZipBundle,
     publishLive,
