@@ -3,22 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Securodoor Stock &amp; Image Hub</title>
-  <link rel="stylesheet" href="css/styles.css?v=1" />
+  <title>SWS Stock &amp; Information Hub</title>
+  <link rel="stylesheet" href="css/styles.css?v=2" />
 </head>
 <body>
   <header class="app-header">
     <div class="header-left">
-      <h1>Securodoor Stock &amp; Image Hub</h1>
-      <p class="subtitle">Master Excel → JSON Converter &amp; Part Image Manager</p>
+      <h1>SWS Stock &amp; Information Hub</h1>
+      <p class="subtitle">Master Stock Data, Part Images &amp; Technical Drawings</p>
     </div>
     <div class="header-actions">
       <input type="file" id="excelInput" accept=".xlsx,.xls,.csv" hidden />
-      <input type="file" id="jsonInput" accept=".json" hidden />
       <button type="button" class="btn btn-primary" id="importExcelBtn">&#128194; Import Excel (.xlsx)</button>
-      <button type="button" class="btn btn-secondary" id="importJsonBtn">Load JSON</button>
-      <button type="button" class="btn btn-secondary" id="exportStockJsonBtn">Export stock-data.json</button>
-      <button type="button" class="btn btn-secondary" id="exportImagesJsonBtn">Export part-images.json</button>
+      <button type="button" class="btn btn-secondary" id="exportXlsxBtn">&#8681; Export XLSX</button>
       <button type="button" class="btn btn-secondary" id="exportZipBtn">&#128230; Download ZIP Bundle</button>
       <button type="button" class="btn btn-accent" id="openPublishModalBtn">&#9729; Publish Live (R2 / GitHub)</button>
     </div>
@@ -29,22 +26,26 @@
       <span class="k">Source</span>
       <strong id="statSource">No Excel Loaded</strong>
     </div>
-    <div class="stat-pill">
+    <button type="button" class="stat-pill stat-filter-btn active" data-stat-filter="all" title="Show all stock items">
       <span class="k">Stock Items</span>
       <strong id="statTotal">0</strong>
-    </div>
-    <div class="stat-pill good">
+    </button>
+    <button type="button" class="stat-pill good stat-filter-btn" data-stat-filter="with_img" title="Click to filter items with images">
       <span class="k">With Images</span>
       <strong id="statWithImg">0</strong>
-    </div>
-    <div class="stat-pill warn">
+    </button>
+    <button type="button" class="stat-pill warn stat-filter-btn" data-stat-filter="missing_img" title="Click to filter items missing images">
       <span class="k">Missing Images</span>
       <strong id="statMissingImg">0</strong>
-    </div>
-    <div class="stat-pill info">
+    </button>
+    <button type="button" class="stat-pill stat-filter-btn" data-stat-filter="with_pdf" title="Click to filter items with PDF drawings">
+      <span class="k">With PDFs</span>
+      <strong id="statWithPdf">0</strong>
+    </button>
+    <button type="button" class="stat-pill info stat-filter-btn" data-stat-filter="pending" title="Click to filter pending image/PDF uploads">
       <span class="k">Pending Publish</span>
       <strong id="statPending">0</strong>
-    </div>
+    </button>
   </section>
 
   <section class="toolbar">
@@ -56,6 +57,8 @@
         <option value="all">All Items</option>
         <option value="with_img">With Image</option>
         <option value="missing_img">Missing Image</option>
+        <option value="with_pdf">With PDF Drawing</option>
+        <option value="missing_pdf">Missing PDF Drawing</option>
         <option value="pending">Pending Upload</option>
         <option value="linear">Linear (kg/m)</option>
         <option value="discrete">Discrete (kg/ea)</option>
@@ -81,13 +84,14 @@
           <th style="width:62px;">Image</th>
           <th style="width:120px;">Code</th>
           <th>Description</th>
-          <th style="width:110px;">Supplier</th>
-          <th style="width:120px;">Unit / Pack</th>
-          <th class="num" style="width:95px;">Len (m)</th>
-          <th class="num" style="width:95px;">Cost (&pound;)</th>
-          <th class="num" style="width:110px;">Weight</th>
+          <th style="width:105px;">Supplier</th>
+          <th style="width:115px;">Unit / Pack</th>
+          <th class="num" style="width:78px;">Len (m)</th>
+          <th class="num" style="width:88px;">Cost (&pound;)</th>
+          <th class="num" style="width:108px;">Weight</th>
+          <th style="width:118px;">Drawing PDF</th>
           <th style="width:85px;">Status</th>
-          <th style="width:120px;">Action</th>
+          <th style="width:105px;">Action</th>
         </tr>
       </thead>
       <tbody id="stockTbody"></tbody>
@@ -143,6 +147,39 @@
     </div>
   </div>
 
+  <!-- PDF Drawing Upload / Viewer Modal -->
+  <div class="modal-backdrop hidden" id="pdfModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h2 id="pdfModalTitle">Drawing PDF</h2>
+          <p id="pdfModalSub" class="muted"></p>
+        </div>
+        <button type="button" class="btn-close" id="closePdfModalBtn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="img-dropzone" id="pdfDropzone" tabindex="0">
+          <input type="file" id="partPdfInput" accept="application/pdf,.pdf" hidden />
+          <p><strong>Click to choose a PDF drawing</strong>, or drag &amp; drop a <code>.pdf</code> file here.</p>
+          <p class="muted">Uploaded directly to Cloudflare R2 so anyone can open the drawing from this hub.</p>
+        </div>
+        <div class="pdf-meta-card">
+          <div><span>Stored File:</span> <strong id="pdfFileMeta">-</strong></div>
+          <div><span>Original Name:</span> <strong id="pdfOrigNameMeta">-</strong></div>
+          <div><span>File Size:</span> <strong id="pdfSizeMeta">-</strong></div>
+          <div><span>Version:</span> <strong id="pdfVerMeta">-</strong></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-danger" id="removePdfBtn">Remove PDF</button>
+        <button type="button" class="btn btn-secondary" id="openExistingPdfBtn">&#128196; Open Current PDF</button>
+        <div class="spacer"></div>
+        <button type="button" class="btn btn-secondary" id="cancelPdfBtn">Cancel</button>
+        <button type="button" class="btn btn-primary" id="savePdfBtn" disabled>Save PDF</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Live Publish & API Settings Modal -->
   <div class="modal-backdrop hidden" id="publishModal">
     <div class="modal-card">
@@ -156,15 +193,15 @@
       <div class="modal-body">
         <div class="form-group">
           <label for="workerUrlInput">Cloudflare Worker Publish URL</label>
-          <input type="url" id="workerUrlInput" placeholder="https://stock-api.yourdomain.workers.dev" />
+          <input type="url" id="workerUrlInput" placeholder="https://sws-stock-tool.rob-hyrons.workers.dev" />
         </div>
         <div class="form-group">
           <label for="adminTokenInput">Admin Passkey (stored only in this browser)</label>
-          <input type="password" id="adminTokenInput" placeholder="Enter your Worker admin passkey" />
+          <input type="password" id="adminTokenInput" autocomplete="new-password" placeholder="Enter your Worker admin passkey" />
         </div>
         <div class="form-group">
           <label for="imageBaseUrlInput">Public R2 Image Base URL (embedded in part-images.json)</label>
-          <input type="url" id="imageBaseUrlInput" placeholder="https://images.yourdomain.com/" />
+          <input type="url" id="imageBaseUrlInput" placeholder="https://sws-stock-tool.rob-hyrons.workers.dev/images/" />
         </div>
         <div class="publish-summary" id="publishSummary"></div>
         <pre class="publish-log hidden" id="publishLog"></pre>
@@ -181,7 +218,7 @@
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.2/dist/jszip.min.js"></script>
   <script src="js/excel-to-json.js?v=1"></script>
-  <script src="js/storage.js?v=1"></script>
-  <script src="js/app.js?v=1"></script>
+  <script src="js/storage.js?v=3"></script>
+  <script src="js/app.js?v=3"></script>
 </body>
 </html>
