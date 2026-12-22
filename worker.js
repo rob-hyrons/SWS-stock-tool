@@ -1,6 +1,6 @@
 const GITHUB_OWNER = "rob-hyrons";
 const GITHUB_REPO = "SWS-stock-tool";
-const GITHUB_BRANCH = "main"; // Change to "master" if your repo uses master
+const GITHUB_BRANCH = "main";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -94,8 +94,11 @@ export default {
         });
       }
 
-      // Public GET for stock-data.json and part-images.json from R2
-      if (request.method === "GET" && (path === "/stock-data.json" || path === "/part-images.json")) {
+      // Public GET for JSON indexes from R2
+      if (
+        request.method === "GET" &&
+        (path === "/stock-data.json" || path === "/part-images.json" || path === "/part-pdfs.json")
+      ) {
         if (!env.STOCK_BUCKET) return jsonResponse({ error: "STOCK_BUCKET not bound" }, 500);
         const key = path.slice(1);
         const obj = await env.STOCK_BUCKET.get(key);
@@ -131,6 +134,27 @@ export default {
         });
       }
 
+      // Public GET for part PDFs (/pdfs/CODE.pdf) — opened inline, not cached
+      if (request.method === "GET" && path.startsWith("/pdfs/")) {
+        if (!env.STOCK_BUCKET) return jsonResponse({ error: "STOCK_BUCKET not bound" }, 500);
+        const filename = decodeURIComponent(path.slice("/pdfs/".length));
+        if (!filename || filename.includes("..")) {
+          return jsonResponse({ error: "Invalid filename" }, 400);
+        }
+        const obj = await env.STOCK_BUCKET.get(`pdfs/${filename}`);
+        if (!obj) return new Response("Not Found", { status: 404, headers: CORS_HEADERS });
+
+        return new Response(obj.body, {
+          status: 200,
+          headers: {
+            "Content-Type": "application/pdf",
+            "Content-Disposition": `inline; filename="${filename}"`,
+            "Cache-Control": "no-store",
+            ...CORS_HEADERS
+          }
+        });
+      }
+
       // Protected PUT: Upload a single image to R2
       if (request.method === "PUT" && path.startsWith("/api/image/")) {
         if (!isAuthorized(request, env)) return jsonResponse({ error: "Unauthorized" }, 401);
@@ -150,7 +174,25 @@ export default {
         return jsonResponse({ ok: true, key: `images/${filename}`, bytes: body.byteLength });
       }
 
-      // Protected POST: Publish stock-data.json & part-images.json to R2 + GitHub
+      // Protected PUT: Upload a single PDF drawing to R2
+      if (request.method === "PUT" && path.startsWith("/api/pdf/")) {
+        if (!isAuthorized(request, env)) return jsonResponse({ error: "Unauthorized" }, 401);
+        if (!env.STOCK_BUCKET) return jsonResponse({ error: "STOCK_BUCKET not bound" }, 500);
+
+        const filename = decodeURIComponent(path.slice("/api/pdf/".length));
+        if (!filename || !/^[A-Za-z0-9._-]+\.pdf$/i.test(filename)) {
+          return jsonResponse({ error: "Invalid PDF filename" }, 400);
+        }
+
+        const body = await request.arrayBuffer();
+        await env.STOCK_BUCKET.put(`pdfs/${filename}`, body, {
+          httpMetadata: { contentType: "application/pdf" }
+        });
+
+        return jsonResponse({ ok: true, key: `pdfs/${filename}`, bytes: body.byteLength });
+      }
+
+      // Protected POST: Publish stock-data.json, part-images.json & part-pdfs.json to R2 + GitHub
       if (request.method === "POST" && path === "/api/publish") {
         if (!isAuthorized(request, env)) return jsonResponse({ error: "Unauthorized" }, 401);
         if (!env.STOCK_BUCKET) return jsonResponse({ error: "STOCK_BUCKET not bound" }, 500);
@@ -188,6 +230,22 @@ export default {
             "Update part-images.json"
           );
           results.github.push(ghImg);
+        }
+
+        if (payload.partPdfs) {
+          const pdfJson = JSON.stringify(payload.partPdfs, null, 2);
+          await env.STOCK_BUCKET.put("part-pdfs.json", pdfJson, {
+            httpMetadata: { contentType: "application/json; charset=utf-8" }
+          });
+          results.r2.push("part-pdfs.json");
+
+          const ghPdf = await githubUpsertFile(
+            env,
+            "part-pdfs.json",
+            pdfJson,
+            "Update part-pdfs.json"
+          );
+          results.github.push(ghPdf);
         }
 
         return jsonResponse({ ok: true, results });
