@@ -8,20 +8,22 @@
   let stagedBlob = null;
   let stagedDims = null;
 
+  let activePdfCode = null;
+  let stagedPdfFile = null;
+
   const els = {
     excelInput: document.getElementById("excelInput"),
-    jsonInput: document.getElementById("jsonInput"),
     importExcelBtn: document.getElementById("importExcelBtn"),
-    importJsonBtn: document.getElementById("importJsonBtn"),
-    exportStockJsonBtn: document.getElementById("exportStockJsonBtn"),
-    exportImagesJsonBtn: document.getElementById("exportImagesJsonBtn"),
+    exportXlsxBtn: document.getElementById("exportXlsxBtn"),
     exportZipBtn: document.getElementById("exportZipBtn"),
     openPublishModalBtn: document.getElementById("openPublishModalBtn"),
     statSource: document.getElementById("statSource"),
     statTotal: document.getElementById("statTotal"),
     statWithImg: document.getElementById("statWithImg"),
     statMissingImg: document.getElementById("statMissingImg"),
+    statWithPdf: document.getElementById("statWithPdf"),
     statPending: document.getElementById("statPending"),
+    statFilterBtns: document.querySelectorAll(".stat-filter-btn"),
     searchInput: document.getElementById("searchInput"),
     filterSelect: document.getElementById("filterSelect"),
     pageSizeSelect: document.getElementById("pageSizeSelect"),
@@ -49,6 +51,20 @@
     webpQualityLabel: document.getElementById("webpQualityLabel"),
     saveImgBtn: document.getElementById("saveImgBtn"),
     removeImgBtn: document.getElementById("removeImgBtn"),
+    pdfModal: document.getElementById("pdfModal"),
+    pdfModalTitle: document.getElementById("pdfModalTitle"),
+    pdfModalSub: document.getElementById("pdfModalSub"),
+    closePdfModalBtn: document.getElementById("closePdfModalBtn"),
+    cancelPdfBtn: document.getElementById("cancelPdfBtn"),
+    pdfDropzone: document.getElementById("pdfDropzone"),
+    partPdfInput: document.getElementById("partPdfInput"),
+    pdfFileMeta: document.getElementById("pdfFileMeta"),
+    pdfOrigNameMeta: document.getElementById("pdfOrigNameMeta"),
+    pdfSizeMeta: document.getElementById("pdfSizeMeta"),
+    pdfVerMeta: document.getElementById("pdfVerMeta"),
+    openExistingPdfBtn: document.getElementById("openExistingPdfBtn"),
+    removePdfBtn: document.getElementById("removePdfBtn"),
+    savePdfBtn: document.getElementById("savePdfBtn"),
     publishModal: document.getElementById("publishModal"),
     closePublishModalBtn: document.getElementById("closePublishModalBtn"),
     workerUrlInput: document.getElementById("workerUrlInput"),
@@ -83,30 +99,45 @@
     const st = Store.getState();
     const itemCount = st.stockData ? st.stockData.items.length : 0;
     const imgCount = Object.keys(st.imageIndex.images || {}).length;
+    const pdfCount = Object.keys(st.pdfIndex.pdfs || {}).length;
     els.publishSummary.innerHTML = `
-      <strong>Ready to publish:</strong> ${itemCount} stock items &bull; ${imgCount} mapped images &bull; <strong>${st.pendingCodes.size}</strong> pending image upload(s).
+      <strong>Ready to publish:</strong> ${itemCount} stock items &bull; ${imgCount} images &bull; ${pdfCount} PDFs &bull;
+      <strong>${st.pendingCodes.size}</strong> pending image(s), <strong>${st.pendingPdfCodes.size}</strong> pending PDF(s).
     `;
+  }
+
+  function syncStatPillActive() {
+    const current = els.filterSelect.value;
+    els.statFilterBtns.forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.statFilter === current);
+    });
   }
 
   function updateStats() {
     const st = Store.getState();
     const items = st.stockData ? st.stockData.items : [];
     const imgs = st.imageIndex.images || {};
+    const pdfs = st.pdfIndex.pdfs || {};
     let withImg = 0;
+    let withPdf = 0;
     for (const it of items) {
       if (imgs[it.code]) withImg++;
+      if (pdfs[it.code]) withPdf++;
     }
     els.statSource.textContent = st.stockData ? st.stockData.sourceFile : "No Excel Loaded";
     els.statTotal.textContent = items.length;
     els.statWithImg.textContent = withImg;
     els.statMissingImg.textContent = Math.max(0, items.length - withImg);
-    els.statPending.textContent = st.pendingCodes.size;
+    els.statWithPdf.textContent = withPdf;
+    els.statPending.textContent = st.pendingCodes.size + st.pendingPdfCodes.size;
+    syncStatPillActive();
   }
 
   function getFilteredItems() {
     const st = Store.getState();
     const items = st.stockData ? st.stockData.items : [];
     const imgs = st.imageIndex.images || {};
+    const pdfs = st.pdfIndex.pdfs || {};
     const q = els.searchInput.value.trim().toLowerCase();
     const flt = els.filterSelect.value;
 
@@ -117,7 +148,9 @@
       }
       if (flt === "with_img") return !!imgs[it.code];
       if (flt === "missing_img") return !imgs[it.code];
-      if (flt === "pending") return st.pendingCodes.has(it.code);
+      if (flt === "with_pdf") return !!pdfs[it.code];
+      if (flt === "missing_pdf") return !pdfs[it.code];
+      if (flt === "pending") return st.pendingCodes.has(it.code) || st.pendingPdfCodes.has(it.code);
       if (flt === "linear") return it.weightPerMetre;
       if (flt === "discrete") return !it.weightPerMetre;
       if (flt === "disallowed") return !it.allowPo;
@@ -152,9 +185,11 @@
     const slice = filtered.slice(start, start + pageSize);
 
     const imgs = st.imageIndex.images || {};
+    const pdfs = st.pdfIndex.pdfs || {};
     const rowsHtml = slice.map(it => {
       const hasImg = !!imgs[it.code];
-      const isPending = st.pendingCodes.has(it.code);
+      const hasPdf = !!pdfs[it.code];
+      const isPending = st.pendingCodes.has(it.code) || st.pendingPdfCodes.has(it.code);
       const diff = st.diffMap.get(it.code);
 
       let statusBadges = "";
@@ -173,6 +208,13 @@
         ? `${it.unitWeightKg.toFixed(3)} ${it.weightPerMetre ? "kg/m" : "kg/ea"}`
         : "-";
 
+      const pdfCellHtml = hasPdf
+        ? `<div class="pdf-cell-actions">
+             <button type="button" class="btn-pdf-view" data-view-pdf="${esc(it.code)}" title="Open drawing PDF in new tab">&#128196; View</button>
+             <button type="button" class="btn btn-sm btn-secondary" data-edit-pdf="${esc(it.code)}" title="Replace or remove PDF">&#9998;</button>
+           </div>`
+        : `<button type="button" class="btn-pdf-add" data-edit-pdf="${esc(it.code)}" title="Upload drawing PDF for ${esc(it.code)}">+</button>`;
+
       return `
         <tr data-code="${esc(it.code)}">
           <td>
@@ -187,17 +229,18 @@
           <td class="num">${it.lengthM > 0 ? it.lengthM.toFixed(2) : "-"}</td>
           <td class="num"><strong>${it.costGBP.toFixed(it.costGBP < 0.1 ? 4 : 2)}</strong></td>
           <td class="num">${weightTxt}</td>
+          <td>${pdfCellHtml}</td>
           <td>${statusBadges}</td>
           <td>
             <button type="button" class="btn btn-sm btn-secondary" data-edit-img="${esc(it.code)}">
-              ${hasImg ? "Edit Image" : "Add Image"}
+              ${hasImg ? "Edit Img" : "Add Img"}
             </button>
           </td>
         </tr>
       `;
     }).join("");
 
-    els.stockTbody.innerHTML = rowsHtml || `<tr><td colspan="10" style="text-align:center;padding:24px;color:var(--muted);">No matching items found.</td></tr>`;
+    els.stockTbody.innerHTML = rowsHtml || `<tr><td colspan="11" style="text-align:center;padding:24px;color:var(--muted);">No matching items found.</td></tr>`;
 
     const imgEls = els.stockTbody.querySelectorAll("img[data-lazy-code]");
     for (const imgEl of imgEls) {
@@ -213,6 +256,49 @@
       els.prevPageBtn.disabled = currentPage <= 1;
       els.nextPageBtn.disabled = currentPage >= totalPages;
     }
+  }
+
+  function exportXlsx() {
+    if (typeof XLSX === "undefined") {
+      alert("SheetJS library failed to load.");
+      return;
+    }
+    const st = Store.getState();
+    const items = st.stockData ? st.stockData.items : [];
+    if (!items.length) {
+      alert("Import an Excel sheet first.");
+      return;
+    }
+
+    const imgs = st.imageIndex.images || {};
+    const pdfs = st.pdfIndex.pdfs || {};
+
+    const rows = items.map(it => {
+      const imgMeta = imgs[it.code];
+      const pdfMeta = pdfs[it.code];
+      return {
+        "cn_ref": it.code,
+        "cn_desc": it.desc,
+        "cn_fact": it.supplier || "",
+        "length": it.lengthM || 0,
+        "cf_name": it.cfName || "",
+        "cf_desc": it.cfDesc || "",
+        "cn_cost": it.rawCostPence,
+        "cn_unitw": it.rawUnitWeight,
+        "cn_allowpo": it.allowPo ? "TRUE" : "FALSE",
+        "Cost (£)": it.costGBP,
+        "Pack Qty": it.packQty || 0,
+        "Calc Weight (kg)": it.unitWeightKg || 0,
+        "Weight Unit": it.unitWeightKg > 0 ? (it.weightPerMetre ? "kg/m" : "kg/ea") : "-",
+        "Image File": imgMeta ? imgMeta.file : "",
+        "Drawing PDF": pdfMeta ? pdfMeta.file : ""
+      };
+    });
+
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Components");
+    XLSX.writeFile(wb, "SWS-Stock-Export.xlsx");
   }
 
   async function handleExcelFile(file) {
@@ -251,11 +337,17 @@
         return;
       }
 
-      // Legacy flat part-images.json format: { "AX017E0": "images/parts/ax017e0.webp", ... }
+      if (obj.pdfs && typeof obj.pdfs === "object") {
+        await Store.importPdfsJson(obj);
+        currentPage = 1;
+        await renderTable();
+        return;
+      }
+
       if (obj && typeof obj === "object" && !Array.isArray(obj)) {
         const count = Object.keys(obj).length;
         const baseUrl = prompt(
-          `Detected legacy BOM part-images.json (${count} entries).\n\nEnter the live base URL of your BOM calculator where "images/parts/..." are hosted:`,
+          `Detected legacy part-images.json (${count} entries).\n\nEnter the base URL where "images/parts/..." are hosted:`,
           "https://rob-hyrons.github.io/EVO95-BOM/"
         );
         if (!baseUrl) return;
@@ -331,6 +423,50 @@
     }
   }
 
+  function openPdfModal(code) {
+    const st = Store.getState();
+    const item = st.stockData?.items.find(i => i.code === code);
+    const meta = st.pdfIndex.pdfs[code];
+
+    activePdfCode = code;
+    stagedPdfFile = null;
+
+    els.pdfModalTitle.textContent = `Drawing PDF — ${code}`;
+    els.pdfModalSub.textContent = item ? item.desc : "";
+    els.savePdfBtn.disabled = true;
+    els.removePdfBtn.disabled = !meta;
+    els.openExistingPdfBtn.disabled = !meta;
+
+    if (meta) {
+      els.pdfFileMeta.textContent = meta.file;
+      els.pdfOrigNameMeta.textContent = meta.origName || meta.file;
+      els.pdfSizeMeta.textContent = `${(meta.bytes / 1024).toFixed(1)} KB`;
+      els.pdfVerMeta.textContent = `v${meta.v || 1}`;
+    } else {
+      els.pdfFileMeta.textContent = "-";
+      els.pdfOrigNameMeta.textContent = "-";
+      els.pdfSizeMeta.textContent = "-";
+      els.pdfVerMeta.textContent = "New (v1)";
+    }
+
+    els.pdfModal.classList.remove("hidden");
+    els.pdfDropzone.focus();
+  }
+
+  function stageCandidatePdf(file) {
+    if (!file) return;
+    const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+    if (!isPdf) {
+      alert("Please select a valid PDF (.pdf) file.");
+      return;
+    }
+    stagedPdfFile = file;
+    els.pdfFileMeta.textContent = `${activePdfCode}.pdf (staged)`;
+    els.pdfOrigNameMeta.textContent = file.name;
+    els.pdfSizeMeta.textContent = `${(file.size / 1024).toFixed(1)} KB`;
+    els.savePdfBtn.disabled = false;
+  }
+
   function openPublishModal() {
     const st = Store.getState();
     els.workerUrlInput.value = st.settings.workerUrl || "";
@@ -349,22 +485,7 @@
     e.target.value = "";
   });
 
-  els.importJsonBtn.addEventListener("click", () => els.jsonInput.click());
-  els.jsonInput.addEventListener("change", (e) => {
-    if (e.target.files?.[0]) handleJsonFile(e.target.files[0]);
-    e.target.value = "";
-  });
-
-  els.exportStockJsonBtn.addEventListener("click", () => {
-    const st = Store.getState();
-    if (!st.stockData) return alert("Import an Excel sheet first.");
-    Store.exportJsonFile("stock-data.json", st.stockData);
-  });
-
-  els.exportImagesJsonBtn.addEventListener("click", () => {
-    const st = Store.getState();
-    Store.exportJsonFile("part-images.json", st.imageIndex);
-  });
+  els.exportXlsxBtn.addEventListener("click", exportXlsx);
 
   els.exportZipBtn.addEventListener("click", async () => {
     try {
@@ -372,6 +493,14 @@
     } catch (err) {
       alert("ZIP export failed: " + err.message);
     }
+  });
+
+  els.statFilterBtns.forEach(btn => {
+    btn.addEventListener("click", () => {
+      els.filterSelect.value = btn.dataset.statFilter;
+      currentPage = 1;
+      renderTable();
+    });
   });
 
   els.searchInput.addEventListener("input", () => { currentPage = 1; renderTable(); });
@@ -394,11 +523,27 @@
     else handleExcelFile(file);
   });
 
-  els.stockTbody.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-edit-img]");
-    if (btn) openImageModal(btn.dataset.editImg);
+  els.stockTbody.addEventListener("click", async (e) => {
+    const imgBtn = e.target.closest("[data-edit-img]");
+    if (imgBtn) {
+      openImageModal(imgBtn.dataset.editImg);
+      return;
+    }
+
+    const viewPdfBtn = e.target.closest("[data-view-pdf]");
+    if (viewPdfBtn) {
+      const url = await Store.getPdfUrl(viewPdfBtn.dataset.viewPdf);
+      if (url) global.open(url, "_blank", "noopener");
+      return;
+    }
+
+    const editPdfBtn = e.target.closest("[data-edit-pdf]");
+    if (editPdfBtn) {
+      openPdfModal(editPdfBtn.dataset.editPdf);
+    }
   });
 
+  // Image modal controls
   const closeImgModal = () => {
     els.imageModal.classList.add("hidden");
     activeModalCode = null;
@@ -454,6 +599,53 @@
     await renderTable();
   });
 
+  // PDF modal controls
+  const closePdfModal = () => {
+    els.pdfModal.classList.add("hidden");
+    activePdfCode = null;
+    stagedPdfFile = null;
+  };
+  els.closePdfModalBtn.addEventListener("click", closePdfModal);
+  els.cancelPdfBtn.addEventListener("click", closePdfModal);
+
+  els.pdfDropzone.addEventListener("click", () => els.partPdfInput.click());
+  els.partPdfInput.addEventListener("change", (e) => {
+    if (e.target.files?.[0]) stageCandidatePdf(e.target.files[0]);
+    e.target.value = "";
+  });
+  els.pdfDropzone.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    els.pdfDropzone.classList.add("drag-over");
+  });
+  els.pdfDropzone.addEventListener("dragleave", () => els.pdfDropzone.classList.remove("drag-over"));
+  els.pdfDropzone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    els.pdfDropzone.classList.remove("drag-over");
+    if (e.dataTransfer.files?.[0]) stageCandidatePdf(e.dataTransfer.files[0]);
+  });
+
+  els.openExistingPdfBtn.addEventListener("click", async () => {
+    if (!activePdfCode) return;
+    const url = await Store.getPdfUrl(activePdfCode);
+    if (url) global.open(url, "_blank", "noopener");
+  });
+
+  els.savePdfBtn.addEventListener("click", async () => {
+    if (!activePdfCode || !stagedPdfFile) return;
+    await Store.setPartPdf(activePdfCode, stagedPdfFile, stagedPdfFile.name);
+    closePdfModal();
+    await renderTable();
+  });
+
+  els.removePdfBtn.addEventListener("click", async () => {
+    if (!activePdfCode) return;
+    if (!confirm(`Remove assigned PDF drawing for ${activePdfCode}?`)) return;
+    await Store.removePartPdf(activePdfCode);
+    closePdfModal();
+    await renderTable();
+  });
+
+  // Publish modal controls
   els.openPublishModalBtn.addEventListener("click", openPublishModal);
   els.closePublishModalBtn.addEventListener("click", () => els.publishModal.classList.add("hidden"));
 
@@ -487,7 +679,7 @@
   });
 
   els.clearLocalBtn.addEventListener("click", async () => {
-    if (!confirm("Clear local browser draft (imported Excel & unsaved images in IndexedDB)?")) return;
+    if (!confirm("Clear local browser draft (imported Excel & unsaved images/PDFs in IndexedDB)?")) return;
     await Store.clearAllLocal();
     els.publishModal.classList.add("hidden");
     await renderTable();

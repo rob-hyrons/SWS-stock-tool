@@ -3,15 +3,18 @@
 
   const StockHub = (global.StockHub = global.StockHub || {});
   const DB_NAME = "securodoor_stock_hub_v1";
-  const DB_VERSION = 1;
+  const DB_VERSION = 2;
 
   let db = null;
   const objectUrlCache = new Map();
+  const pdfUrlCache = new Map();
 
   const state = {
     stockData: null,
     imageIndex: { schemaVersion: 1, updatedAt: null, imageBaseUrl: "", images: {} },
+    pdfIndex: { schemaVersion: 1, updatedAt: null, pdfBaseUrl: "", pdfs: {} },
     pendingCodes: new Set(),
+    pendingPdfCodes: new Set(),
     diffMap: new Map(),
     settings: {
       workerUrl: "",
@@ -27,6 +30,7 @@
         const d = e.target.result;
         if (!d.objectStoreNames.contains("meta")) d.createObjectStore("meta");
         if (!d.objectStoreNames.contains("images")) d.createObjectStore("images");
+        if (!d.objectStoreNames.contains("pdfs")) d.createObjectStore("pdfs");
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
@@ -73,6 +77,16 @@
     return String(code || "").trim().toUpperCase().replace(/[^A-Z0-9._-]+/g, "_");
   }
 
+  function derivePdfBaseUrl() {
+    if (state.settings.workerUrl) {
+      return state.settings.workerUrl.replace(/\/+$/, "") + "/pdfs/";
+    }
+    if (state.settings.imageBaseUrl && state.settings.imageBaseUrl.includes("/images")) {
+      return state.settings.imageBaseUrl.replace(/\/images\/?$/, "/pdfs/");
+    }
+    return state.pdfIndex.pdfBaseUrl || "pdfs/";
+  }
+
   async function tryFetchJson(url) {
     try {
       const resp = await fetch(url, { cache: "no-store" });
@@ -87,7 +101,9 @@
     db = await openDb();
     const savedStock = await idbGet("meta", "stockData");
     const savedImages = await idbGet("meta", "imageIndex");
+    const savedPdfs = await idbGet("meta", "pdfIndex");
     const savedPending = await idbGet("meta", "pendingCodes");
+    const savedPendingPdfs = await idbGet("meta", "pendingPdfCodes");
     const savedSettings = await idbGet("meta", "settings");
 
     if (savedSettings) {
@@ -112,8 +128,20 @@
       }
     }
 
+    if (savedPdfs && savedPdfs.pdfs) {
+      state.pdfIndex = savedPdfs;
+    } else {
+      const remotePdfs = await tryFetchJson("part-pdfs.json");
+      if (remotePdfs && remotePdfs.pdfs) {
+        state.pdfIndex = remotePdfs;
+      }
+    }
+
     if (Array.isArray(savedPending)) {
       state.pendingCodes = new Set(savedPending);
+    }
+    if (Array.isArray(savedPendingPdfs)) {
+      state.pendingPdfCodes = new Set(savedPendingPdfs);
     }
   }
 
@@ -129,6 +157,10 @@
     if (state.imageIndex) {
       state.imageIndex.imageBaseUrl = state.settings.imageBaseUrl || "";
       await idbPut("meta", "imageIndex", state.imageIndex);
+    }
+    if (state.pdfIndex) {
+      state.pdfIndex.pdfBaseUrl = derivePdfBaseUrl();
+      await idbPut("meta", "pdfIndex", state.pdfIndex);
     }
     await idbPut("meta", "settings", state.settings);
   }
@@ -193,8 +225,62 @@
     return `${prefix}${meta.file}?v=${meta.v || 1}`;
   }
 
-  async function getImageBlob(code) {
-    return await idbGet("images", String(code).trim().toUpperCase());
+  async function setPartPdf(code, fileOrBlob, origName) {
+    const key = String(code).trim().toUpperCase();
+    const existing = state.pdfIndex.pdfs[key];
+    const nextVersion = existing ? (existing.v || 1) + 1 : 1;
+    const file = `${sanitizeFilename(key)}.pdf`;
+
+    await idbPut("pdfs", key, fileOrBlob);
+    if (pdfUrlCache.has(key)) {
+      URL.revokeObjectURL(pdfUrlCache.get(key));
+    }
+    pdfUrlCache.set(key, URL.createObjectURL(fileOrBlob));
+
+    state.pdfIndex.updatedAt = new Date().toISOString();
+    state.pdfIndex.pdfBaseUrl = derivePdfBaseUrl();
+    state.pdfIndex.pdfs[key] = {
+      file,
+      origName: origName || file,
+      v: nextVersion,
+      bytes: fileOrBlob.size
+    };
+    state.pendingPdfCodes.add(key);
+
+    await idbPut("meta", "pdfIndex", state.pdfIndex);
+    await idbPut("meta", "pendingPdfCodes", Array.from(state.pendingPdfCodes));
+  }
+
+  async function removePartPdf(code) {
+    const key = String(code).trim().toUpperCase();
+    await idbDelete("pdfs", key);
+    if (pdfUrlCache.has(key)) {
+      URL.revokeObjectURL(pdfUrlCache.get(key));
+      pdfUrlCache.delete(key);
+    }
+    delete state.pdfIndex.pdfs[key];
+    state.pendingPdfCodes.delete(key);
+    state.pdfIndex.updatedAt = new Date().toISOString();
+    await idbPut("meta", "pdfIndex", state.pdfIndex);
+    await idbPut("meta", "pendingPdfCodes", Array.from(state.pendingPdfCodes));
+  }
+
+  async function getPdfUrl(code) {
+    const key = String(code).trim().toUpperCase();
+    if (pdfUrlCache.has(key)) return pdfUrlCache.get(key);
+
+    const blob = await idbGet("pdfs", key);
+    if (blob) {
+      const url = URL.createObjectURL(blob);
+      pdfUrlCache.set(key, url);
+      return url;
+    }
+
+    const meta = state.pdfIndex.pdfs[key];
+    if (!meta) return null;
+    const base = derivePdfBaseUrl();
+    const prefix = base.endsWith("/") ? base : base + "/";
+    return `${prefix}${meta.file}?v=${meta.v || 1}`;
   }
 
   function getImageDims(blob) {
@@ -309,16 +395,6 @@
     return { imported, failed };
   }
 
-  function exportJsonFile(filename, dataObj) {
-    const json = JSON.stringify(dataObj, null, 2);
-    const blob = new Blob([json], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = filename;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }
-
   async function exportZipBundle() {
     if (typeof JSZip === "undefined") {
       throw new Error("JSZip library did not load.");
@@ -328,20 +404,24 @@
       zip.file("stock-data.json", JSON.stringify(state.stockData, null, 2));
     }
     zip.file("part-images.json", JSON.stringify(state.imageIndex, null, 2));
+    zip.file("part-pdfs.json", JSON.stringify(state.pdfIndex, null, 2));
 
     const imgFolder = zip.folder("images");
-    const entries = Object.entries(state.imageIndex.images || {});
-    for (const [code, meta] of entries) {
+    for (const [code, meta] of Object.entries(state.imageIndex.images || {})) {
       const blob = await idbGet("images", code);
-      if (blob) {
-        imgFolder.file(meta.file, blob);
-      }
+      if (blob) imgFolder.file(meta.file, blob);
+    }
+
+    const pdfFolder = zip.folder("pdfs");
+    for (const [code, meta] of Object.entries(state.pdfIndex.pdfs || {})) {
+      const blob = await idbGet("pdfs", code);
+      if (blob) pdfFolder.file(meta.file, blob);
     }
 
     const zipBlob = await zip.generateAsync({ type: "blob" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(zipBlob);
-    a.download = "stock-hub-bundle.zip";
+    a.download = "sws-stock-hub-bundle.zip";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
@@ -351,19 +431,18 @@
     const workerUrl = (state.settings.workerUrl || "").replace(/\/+$/, "");
     const token = state.settings.adminToken || "";
 
-    if (!workerUrl) {
-      throw new Error("Set your Cloudflare Worker URL first.");
-    }
-    if (!token) {
-      throw new Error("Enter your Admin Passkey first.");
-    }
+    if (!workerUrl) throw new Error("Set your Cloudflare Worker URL first.");
+    if (!token) throw new Error("Enter your Admin Passkey first.");
 
-    const pending = Array.from(state.pendingCodes);
-    log(`Uploading ${pending.length} pending image(s)...`);
+    state.pdfIndex.pdfBaseUrl = derivePdfBaseUrl();
+
+    // 1. Upload pending images
+    const pendingImgs = Array.from(state.pendingCodes);
+    log(`Uploading ${pendingImgs.length} pending image(s)...`);
 
     try {
-      for (let i = 0; i < pending.length; i++) {
-        const code = pending[i];
+      for (let i = 0; i < pendingImgs.length; i++) {
+        const code = pendingImgs[i];
         const meta = state.imageIndex.images[code];
         const blob = await idbGet("images", code);
         if (!meta || !blob) {
@@ -387,13 +466,49 @@
         if ((i + 1) % 10 === 0) {
           await idbPut("meta", "pendingCodes", Array.from(state.pendingCodes));
         }
-        log(`  [${i + 1}/${pending.length}] ✓ Uploaded ${meta.file}`);
+        log(`  [${i + 1}/${pendingImgs.length}] ✓ Uploaded ${meta.file}`);
       }
     } finally {
       await idbPut("meta", "pendingCodes", Array.from(state.pendingCodes));
     }
 
-    log("Publishing stock-data.json & part-images.json...");
+    // 2. Upload pending PDFs
+    const pendingPdfs = Array.from(state.pendingPdfCodes);
+    if (pendingPdfs.length > 0) {
+      log(`Uploading ${pendingPdfs.length} pending PDF drawing(s)...`);
+      try {
+        for (let i = 0; i < pendingPdfs.length; i++) {
+          const code = pendingPdfs[i];
+          const meta = state.pdfIndex.pdfs[code];
+          const blob = await idbGet("pdfs", code);
+          if (!meta || !blob) {
+            state.pendingPdfCodes.delete(code);
+            continue;
+          }
+
+          const resp = await fetch(`${workerUrl}/api/pdf/${encodeURIComponent(meta.file)}`, {
+            method: "PUT",
+            headers: {
+              "Authorization": `Bearer ${token}`,
+              "Content-Type": "application/pdf"
+            },
+            body: blob
+          });
+          if (!resp.ok) {
+            const errTxt = await resp.text();
+            throw new Error(`PDF upload failed for ${code}: ${resp.status} ${errTxt}`);
+          }
+          state.pendingPdfCodes.delete(code);
+          await idbPut("meta", "pendingPdfCodes", Array.from(state.pendingPdfCodes));
+          log(`  [${i + 1}/${pendingPdfs.length}] ✓ Uploaded ${meta.file}`);
+        }
+      } finally {
+        await idbPut("meta", "pendingPdfCodes", Array.from(state.pendingPdfCodes));
+      }
+    }
+
+    // 3. Publish JSON indexes to R2 & GitHub
+    log("Publishing stock-data.json, part-images.json & part-pdfs.json...");
     const pubResp = await fetch(`${workerUrl}/api/publish`, {
       method: "POST",
       headers: {
@@ -402,17 +517,24 @@
       },
       body: JSON.stringify({
         stockData: state.stockData,
-        partImages: state.imageIndex
+        partImages: state.imageIndex,
+        partPdfs: state.pdfIndex
       })
     });
     if (!pubResp.ok) {
-      const errTxt = await pubResp.text();
+      const errTxt = await respError(pubResp);
       throw new Error(`Publish failed: ${pubResp.status} ${errTxt}`);
     }
 
     state.pendingCodes.clear();
+    state.pendingPdfCodes.clear();
     await idbPut("meta", "pendingCodes", []);
+    await idbPut("meta", "pendingPdfCodes", []);
     log("✓ Live publish complete!");
+  }
+
+  async function respError(resp) {
+    try { return await resp.text(); } catch { return ""; }
   }
 
   async function importImagesJson(jsonObj) {
@@ -426,16 +548,30 @@
     await idbPut("meta", "imageIndex", state.imageIndex);
   }
 
+  async function importPdfsJson(jsonObj) {
+    if (!jsonObj || typeof jsonObj.pdfs !== "object") {
+      throw new Error("Invalid part-pdfs.json format.");
+    }
+    state.pdfIndex = Object.assign(
+      { schemaVersion: 1, updatedAt: new Date().toISOString(), pdfBaseUrl: "", pdfs: {} },
+      jsonObj
+    );
+    await idbPut("meta", "pdfIndex", state.pdfIndex);
+  }
+
   async function clearAllLocal() {
     await idbClear("meta");
     await idbClear("images");
-    for (const url of objectUrlCache.values()) {
-      URL.revokeObjectURL(url);
-    }
+    await idbClear("pdfs");
+    for (const url of objectUrlCache.values()) URL.revokeObjectURL(url);
+    for (const url of pdfUrlCache.values()) URL.revokeObjectURL(url);
     objectUrlCache.clear();
+    pdfUrlCache.clear();
     state.stockData = null;
     state.imageIndex = { schemaVersion: 1, updatedAt: null, imageBaseUrl: "", images: {} };
+    state.pdfIndex = { schemaVersion: 1, updatedAt: null, pdfBaseUrl: "", pdfs: {} };
     state.pendingCodes.clear();
+    state.pendingPdfCodes.clear();
     state.diffMap.clear();
   }
 
@@ -447,13 +583,15 @@
     setPartImage,
     removePartImage,
     getImageUrl,
-    getImageBlob,
+    setPartPdf,
+    removePartPdf,
+    getPdfUrl,
     resizeToWebp,
     importLegacyImageMap,
-    exportJsonFile,
     exportZipBundle,
     publishLive,
     importImagesJson,
+    importPdfsJson,
     clearAllLocal
   };
 })(window);
