@@ -91,7 +91,7 @@ body {
 }
 
 .stat-pill {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
   padding: 5px 11px;
@@ -99,11 +99,25 @@ body {
   background: #f8fafc;
   border: 1px solid var(--border);
   font-size: 12px;
+  color: var(--text);
 }
 .stat-pill .k { color: var(--muted); }
 .stat-pill.good { background: var(--good-bg); border-color: #86efac; color: var(--good-fg); }
 .stat-pill.warn { background: var(--warn-bg); border-color: #fcd34d; color: var(--warn-fg); }
 .stat-pill.info { background: var(--info-bg); border-color: #93c5fd; color: var(--info-fg); }
+
+.stat-filter-btn {
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.1s, box-shadow 0.15s;
+}
+.stat-filter-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+}
+.stat-filter-btn.active {
+  box-shadow: 0 0 0 2px var(--primary);
+}
 
 .toolbar {
   display: flex;
@@ -200,6 +214,49 @@ body {
   background: #f1f5f9;
   padding: 2px 6px;
   border-radius: 4px;
+}
+
+.pdf-cell-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.btn-pdf-add {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 700;
+  border-radius: 6px;
+  border: 1px dashed var(--border);
+  background: #f8fafc;
+  color: #475569;
+  cursor: pointer;
+}
+.btn-pdf-add:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: #eff6ff;
+}
+.btn-pdf-view {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border-radius: 5px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+  text-decoration: none;
+  cursor: pointer;
+}
+.btn-pdf-view:hover {
+  background: #fee2e2;
 }
 
 .badge {
@@ -321,13 +378,19 @@ body {
   object-fit: contain;
 }
 
-.preview-meta {
+.preview-meta, .pdf-meta-card {
   display: flex;
   flex-direction: column;
   gap: 8px;
   font-size: 12.5px;
 }
-.preview-meta span { color: var(--muted); }
+.pdf-meta-card {
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+.preview-meta span, .pdf-meta-card span { color: var(--muted); }
 .quality-ctrl {
   margin-top: 8px;
   display: flex;
