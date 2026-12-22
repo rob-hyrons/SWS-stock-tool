@@ -61,12 +61,31 @@
     clearLocalBtn: document.getElementById("clearLocalBtn")
   };
 
+  if (els.adminTokenInput) {
+    els.adminTokenInput.setAttribute("autocomplete", "new-password");
+  }
+
   function esc(str) {
     return String(str ?? "")
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+  function appendLog(line) {
+    els.publishLog.classList.remove("hidden");
+    els.publishLog.textContent += line + "\n";
+    els.publishLog.scrollTop = els.publishLog.scrollHeight;
+  }
+
+  function updatePublishSummary() {
+    const st = Store.getState();
+    const itemCount = st.stockData ? st.stockData.items.length : 0;
+    const imgCount = Object.keys(st.imageIndex.images || {}).length;
+    els.publishSummary.innerHTML = `
+      <strong>Ready to publish:</strong> ${itemCount} stock items &bull; ${imgCount} mapped images &bull; <strong>${st.pendingCodes.size}</strong> pending image upload(s).
+    `;
   }
 
   function updateStats() {
@@ -180,7 +199,6 @@
 
     els.stockTbody.innerHTML = rowsHtml || `<tr><td colspan="10" style="text-align:center;padding:24px;color:var(--muted);">No matching items found.</td></tr>`;
 
-    // Populate lazy thumbnails from IndexedDB / URL
     const imgEls = els.stockTbody.querySelectorAll("img[data-lazy-code]");
     for (const imgEl of imgEls) {
       const url = await Store.getImageUrl(imgEl.dataset.lazyCode);
@@ -218,15 +236,45 @@
     try {
       const txt = await file.text();
       const obj = JSON.parse(txt);
+
       if (Array.isArray(obj.items)) {
         await Store.saveStockData(obj);
-      } else if (obj.images) {
-        await Store.importImagesJson(obj);
-      } else {
-        throw new Error("Unrecognised JSON structure (expected stock-data.json or part-images.json).");
+        currentPage = 1;
+        await renderTable();
+        return;
       }
-      currentPage = 1;
-      await renderTable();
+
+      if (obj.images && typeof obj.images === "object") {
+        await Store.importImagesJson(obj);
+        currentPage = 1;
+        await renderTable();
+        return;
+      }
+
+      // Legacy flat part-images.json format: { "AX017E0": "images/parts/ax017e0.webp", ... }
+      if (obj && typeof obj === "object" && !Array.isArray(obj)) {
+        const count = Object.keys(obj).length;
+        const baseUrl = prompt(
+          `Detected legacy BOM part-images.json (${count} entries).\n\nEnter the live base URL of your BOM calculator where "images/parts/..." are hosted:`,
+          "https://rob-hyrons.github.io/EVO95-BOM/"
+        );
+        if (!baseUrl) return;
+
+        openPublishModal();
+        els.publishLog.classList.remove("hidden");
+        els.publishLog.textContent = "";
+        els.publishNowBtn.disabled = true;
+        try {
+          await Store.importLegacyImageMap(obj, baseUrl.trim(), appendLog);
+          updatePublishSummary();
+          await renderTable();
+        } finally {
+          els.publishNowBtn.disabled = false;
+        }
+        return;
+      }
+
+      throw new Error("Unrecognised JSON structure.");
     } catch (err) {
       alert("JSON import failed: " + err.message);
     }
@@ -290,12 +338,7 @@
     els.imageBaseUrlInput.value = st.settings.imageBaseUrl || st.imageIndex.imageBaseUrl || "";
     els.publishLog.classList.add("hidden");
     els.publishLog.textContent = "";
-
-    const itemCount = st.stockData ? st.stockData.items.length : 0;
-    const imgCount = Object.keys(st.imageIndex.images || {}).length;
-    els.publishSummary.innerHTML = `
-      <strong>Ready to publish:</strong> ${itemCount} stock items &bull; ${imgCount} mapped images &bull; <strong>${st.pendingCodes.size}</strong> pending image upload(s).
-    `;
+    updatePublishSummary();
     els.publishModal.classList.remove("hidden");
   }
 
@@ -433,12 +476,11 @@
     els.publishLog.textContent = "";
     els.publishNowBtn.disabled = true;
     try {
-      await Store.publishLive((line) => {
-        els.publishLog.textContent += line + "\n";
-      });
+      await Store.publishLive(appendLog);
+      updatePublishSummary();
       await renderTable();
     } catch (err) {
-      els.publishLog.textContent += "ERROR: " + err.message + "\n";
+      appendLog("ERROR: " + err.message);
     } finally {
       els.publishNowBtn.disabled = false;
     }
