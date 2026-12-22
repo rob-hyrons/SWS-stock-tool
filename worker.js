@@ -88,7 +88,7 @@ export default {
       if (request.method === "GET" && path === "/health") {
         return jsonResponse({
           ok: true,
-          service: "SWS Stock Hub API",
+          service: "SWS Stock & Information Hub API",
           bucketBound: !!env.STOCK_BUCKET,
           githubConfigured: !!env.GITHUB_TOKEN
         });
