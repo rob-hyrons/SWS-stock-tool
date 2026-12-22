@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Securodoor Stock &amp; Image Hub</title>
+  <link rel="stylesheet" href="css/styles.css?v=1" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-left">
+      <h1>Securodoor Stock &amp; Image Hub</h1>
+      <p class="subtitle">Master Excel → JSON Converter &amp; Part Image Manager</p>
+    </div>
+    <div class="header-actions">
+      <input type="file" id="excelInput" accept=".xlsx,.xls,.csv" hidden />
+      <input type="file" id="jsonInput" accept=".json" hidden />
+      <button type="button" class="btn btn-primary" id="importExcelBtn">&#128194; Import Excel (.xlsx)</button>
+      <button type="button" class="btn btn-secondary" id="importJsonBtn">Load JSON</button>
+      <button type="button" class="btn btn-secondary" id="exportStockJsonBtn">Export stock-data.json</button>
+      <button type="button" class="btn btn-secondary" id="exportImagesJsonBtn">Export part-images.json</button>
+      <button type="button" class="btn btn-secondary" id="exportZipBtn">&#128230; Download ZIP Bundle</button>
+      <button type="button" class="btn btn-accent" id="openPublishModalBtn">&#9729; Publish Live (R2 / GitHub)</button>
+    </div>
+  </header>
+
+  <section class="stats-bar">
+    <div class="stat-pill">
+      <span class="k">Source</span>
+      <strong id="statSource">No Excel Loaded</strong>
+    </div>
+    <div class="stat-pill">
+      <span class="k">Stock Items</span>
+      <strong id="statTotal">0</strong>
+    </div>
+    <div class="stat-pill good">
+      <span class="k">With Images</span>
+      <strong id="statWithImg">0</strong>
+    </div>
+    <div class="stat-pill warn">
+      <span class="k">Missing Images</span>
+      <strong id="statMissingImg">0</strong>
+    </div>
+    <div class="stat-pill info">
+      <span class="k">Pending Publish</span>
+      <strong id="statPending">0</strong>
+    </div>
+  </section>
+
+  <section class="toolbar">
+    <div class="search-wrap">
+      <input type="search" id="searchInput" placeholder="Search stock code, description, supplier..." />
+    </div>
+    <div class="filter-wrap">
+      <select id="filterSelect">
+        <option value="all">All Items</option>
+        <option value="with_img">With Image</option>
+        <option value="missing_img">Missing Image</option>
+        <option value="pending">Pending Upload</option>
+        <option value="linear">Linear (kg/m)</option>
+        <option value="discrete">Discrete (kg/ea)</option>
+        <option value="changed">Changed vs Previous Import</option>
+        <option value="disallowed">Allow PO = False</option>
+      </select>
+      <select id="pageSizeSelect" title="Rows per page">
+        <option value="100" selected>100 / page</option>
+        <option value="250">250 / page</option>
+        <option value="all">Show All</option>
+      </select>
+    </div>
+  </section>
+
+  <main class="table-container" id="dropZone">
+    <div class="empty-state" id="emptyState">
+      <h2>No Stock Data Loaded Yet</h2>
+      <p>Click <strong>Import Excel (.xlsx)</strong> above or drag &amp; drop <code>Components with costs and Weights.xlsx</code> anywhere here.</p>
+    </div>
+    <table class="stock-table hidden" id="stockTable">
+      <thead>
+        <tr>
+          <th style="width:62px;">Image</th>
+          <th style="width:120px;">Code</th>
+          <th>Description</th>
+          <th style="width:110px;">Supplier</th>
+          <th style="width:120px;">Unit / Pack</th>
+          <th class="num" style="width:95px;">Len (m)</th>
+          <th class="num" style="width:95px;">Cost (&pound;)</th>
+          <th class="num" style="width:110px;">Weight</th>
+          <th style="width:85px;">Status</th>
+          <th style="width:120px;">Action</th>
+        </tr>
+      </thead>
+      <tbody id="stockTbody"></tbody>
+    </table>
+    <div class="pagination-bar hidden" id="paginationBar">
+      <button type="button" class="btn btn-sm" id="prevPageBtn">&larr; Prev</button>
+      <span id="pageInfo">Page 1 of 1</span>
+      <button type="button" class="btn btn-sm" id="nextPageBtn">Next &rarr;</button>
+    </div>
+  </main>
+
+  <!-- Image Assignment & Resizer Modal -->
+  <div class="modal-backdrop hidden" id="imageModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h2 id="imgModalTitle">Part Image</h2>
+          <p id="imgModalSub" class="muted"></p>
+        </div>
+        <button type="button" class="btn-close" id="closeImgModalBtn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="img-dropzone" id="imgDropzone" tabindex="0">
+          <input type="file" id="partImgInput" accept="image/*" hidden />
+          <p><strong>Click to choose an image</strong>, drag &amp; drop here, or press <strong>Ctrl+V</strong> to paste a screenshot.</p>
+          <p class="muted">Auto-resized to max 480&times;480 WebP in your browser for fast loading.</p>
+        </div>
+        <div class="img-preview-grid">
+          <div class="preview-box">
+            <div class="preview-label">Preview</div>
+            <div class="preview-stage" id="previewStage">
+              <span class="muted">No image assigned</span>
+            </div>
+          </div>
+          <div class="preview-meta">
+            <div><span>Filename:</span> <strong id="metaFile">-</strong></div>
+            <div><span>Dimensions:</span> <strong id="metaDims">-</strong></div>
+            <div><span>Compressed Size:</span> <strong id="metaBytes">-</strong></div>
+            <div><span>Version:</span> <strong id="metaVersion">-</strong></div>
+            <div class="quality-ctrl">
+              <label for="webpQualityInput">WebP Quality (<span id="webpQualityLabel">85%</span>)</label>
+              <input type="range" id="webpQualityInput" min="50" max="95" step="5" value="85" />
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-danger" id="removeImgBtn">Remove Image</button>
+        <div class="spacer"></div>
+        <button type="button" class="btn btn-secondary" id="cancelImgBtn">Cancel</button>
+        <button type="button" class="btn btn-primary" id="saveImgBtn" disabled>Save Image</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Publish & API Settings Modal -->
+  <div class="modal-backdrop hidden" id="publishModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h2>Publish Live (Cloudflare R2 &amp; GitHub API)</h2>
+          <p class="muted">Configure your Cloudflare Worker endpoint to push updates directly from this page.</p>
+        </div>
+        <button type="button" class="btn-close" id="closePublishModalBtn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="workerUrlInput">Cloudflare Worker Publish URL</label>
+          <input type="url" id="workerUrlInput" placeholder="https://stock-api.yourdomain.workers.dev" />
+        </div>
+        <div class="form-group">
+          <label for="adminTokenInput">Admin Passkey (stored only in this browser)</label>
+          <input type="password" id="adminTokenInput" placeholder="Enter your Worker admin passkey" />
+        </div>
+        <div class="form-group">
+          <label for="imageBaseUrlInput">Public R2 Image Base URL (embedded in part-images.json)</label>
+          <input type="url" id="imageBaseUrlInput" placeholder="https://images.yourdomain.com/" />
+        </div>
+        <div class="publish-summary" id="publishSummary"></div>
+        <pre class="publish-log hidden" id="publishLog"></pre>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-danger" id="clearLocalBtn" title="Clear browser IndexedDB draft">Clear Browser Draft</button>
+        <div class="spacer"></div>
+        <button type="button" class="btn btn-secondary" id="saveSettingsBtn">Save Settings</button>
+        <button type="button" class="btn btn-accent" id="publishNowBtn">&#9729; Publish Live Now</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.2/dist/jszip.min.js"></script>
+  <script src="js/excel-to-json.js?v=1"></script>
+  <script src="js/storage.js?v=1"></script>
+  <script src="js/app.js?v=1"></script>
+</body>
+</html>
