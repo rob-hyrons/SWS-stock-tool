@@ -8,8 +8,10 @@
     "run_worker_first": [
       "/api/*",
       "/images/*",
+      "/pdfs/*",
       "/stock-data.json",
       "/part-images.json",
+      "/part-pdfs.json",
       "/health"
     ]
   },
