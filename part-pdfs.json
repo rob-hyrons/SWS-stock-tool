@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-22T19:02:28.842Z",
+  "pdfBaseUrl": "https://sws-stock-tool.rob-hyrons.workers.dev/pdfs/",
+  "pdfs": {
+    "CS575S1": {
+      "file": "CS575S1.pdf",
+      "origName": "CS575S1.C.pdf",
+      "v": 1,
+      "bytes": 534760
+    },
+    "CS575S0": {
+      "file": "CS575S0.pdf",
+      "origName": "CS575S0.pdf",
+      "v": 1,
+      "bytes": 389190
+    },
+    "MK241F0": {
+      "file": "MK241F0.pdf",
+      "origName": "seceurodoor-o&m-guide.pdf",
+      "v": 1,
+      "bytes": 739272
+    }
+  }
+}
