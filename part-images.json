@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-22T15:35:49.527Z",
+  "imageBaseUrl": "https://sws-stock-tool.rob-hyrons.workers.dev/images/",
+  "images": {
+    "055A0": {
+      "file": "055A0.webp",
+      "v": 1,
+      "width": 461,
+      "height": 324,
+      "bytes": 10456
+    }
+  }
+}
