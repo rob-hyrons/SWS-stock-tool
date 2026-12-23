@@ -1,7 +1,6 @@
 (function (global) {
   "use strict";
 
-  
   const { Excel, Store } = global.StockHub;
 
   let currentPage = 1;
@@ -101,6 +100,19 @@
       .replace(/"/g, "&quot;");
   }
 
+  function calcEffectiveEach(it) {
+    const div = it.packQty > 1 ? it.packQty : 1;
+    return it.costGBP / div;
+  }
+
+  function formatEachCost(val) {
+    const n = Number(val) || 0;
+    if (n === 0) return "0.00";
+    if (n < 0.05) return n.toFixed(5);
+    if (n < 0.5) return n.toFixed(4);
+    return n.toFixed(2);
+  }
+
   function appendLog(line) {
     els.publishLog.classList.remove("hidden");
     els.publishLog.textContent += line + "\n";
@@ -113,8 +125,8 @@
     const imgCount = Object.keys(st.imageIndex.images || {}).length;
     const pdfCount = Object.keys(st.pdfIndex.pdfs || {}).length;
     els.publishSummary.innerHTML = `
-      <strong>Ready to publish:</strong> ${itemCount} stock items &bull; ${imgCount} images &bull; ${pdfCount} PDFs &bull;
-      <strong>${st.pendingCodes.size}</strong> pending image(s), <strong>${st.pendingPdfCodes.size}</strong> pending PDF(s).
+      <strong>Ready to publish:</strong> ${itemCount} items &bull; ${imgCount} images &bull; ${pdfCount} PDFs &bull;
+      <strong>${st.pendingCodes.size}</strong> img(s), <strong>${st.pendingPdfCodes.size}</strong> PDF(s), <strong>${st.pendingOverrideCodes.size}</strong> pack change(s) pending.
     `;
   }
 
@@ -141,7 +153,7 @@
     els.statWithImg.textContent = withImg;
     els.statMissingImg.textContent = Math.max(0, items.length - withImg);
     els.statWithPdf.textContent = withPdf;
-    els.statPending.textContent = st.pendingCodes.size + st.pendingPdfCodes.size;
+    els.statPending.textContent = st.pendingCodes.size + st.pendingPdfCodes.size + st.pendingOverrideCodes.size;
     syncStatPillActive();
   }
 
@@ -162,7 +174,10 @@
       if (flt === "missing_img") return !imgs[it.code];
       if (flt === "with_pdf") return !!pdfs[it.code];
       if (flt === "missing_pdf") return !pdfs[it.code];
-      if (flt === "pending") return st.pendingCodes.has(it.code) || st.pendingPdfCodes.has(it.code);
+      if (flt === "pack_items") return (it.packQty || 0) > 1;
+      if (flt === "pending") {
+        return st.pendingCodes.has(it.code) || st.pendingPdfCodes.has(it.code) || st.pendingOverrideCodes.has(it.code);
+      }
       if (flt === "linear") return it.weightPerMetre;
       if (flt === "discrete") return !it.weightPerMetre;
       if (flt === "disallowed") return !it.allowPo;
@@ -201,7 +216,7 @@
     const rowsHtml = slice.map(it => {
       const hasImg = !!imgs[it.code];
       const hasPdf = !!pdfs[it.code];
-      const isPending = st.pendingCodes.has(it.code) || st.pendingPdfCodes.has(it.code);
+      const isPending = st.pendingCodes.has(it.code) || st.pendingPdfCodes.has(it.code) || st.pendingOverrideCodes.has(it.code);
       const diff = st.diffMap.get(it.code);
 
       let statusBadges = "";
@@ -212,10 +227,7 @@
       else if (!it.allowPo) statusBadges += `<span class="badge badge-amber">PO Off</span>`;
       else statusBadges += `<span class="badge badge-gray">OK</span>`;
 
-      const unitTxt = it.packQty > 0
-        ? `${esc(it.cfDesc || it.cfName)} (${it.packQty}/pk)`
-        : esc(it.cfDesc || it.cfName || "-");
-
+      const unitTxt = esc(it.cfDesc || it.cfName || "-");
       const weightTxt = it.unitWeightKg > 0
         ? `${it.unitWeightKg.toFixed(3)} ${it.weightPerMetre ? "kg/m" : "kg/ea"}`
         : "-";
@@ -226,6 +238,9 @@
              <button type="button" class="btn btn-sm btn-secondary" data-edit-pdf="${esc(it.code)}" title="Replace or remove PDF">&#9998;</button>
            </div>`
         : `<button type="button" class="btn-pdf-add" data-edit-pdf="${esc(it.code)}" title="Upload drawing PDF for ${esc(it.code)}">+</button>`;
+
+      const eachVal = formatEachCost(calcEffectiveEach(it));
+      const divVal = it.packQty > 1 ? it.packQty : "";
 
       return `
         <tr data-code="${esc(it.code)}">
@@ -239,7 +254,11 @@
           <td>${esc(it.supplier || "-")}</td>
           <td>${unitTxt}</td>
           <td class="num">${it.lengthM > 0 ? it.lengthM.toFixed(2) : "-"}</td>
-          <td class="num"><strong>${it.costGBP.toFixed(it.costGBP < 0.1 ? 4 : 2)}</strong></td>
+          <td class="num">${it.costGBP.toFixed(2)}</td>
+          <td class="num">
+            <input type="number" class="pack-input ${it.packOverridden ? "pack-overridden" : ""}" min="0" step="1" data-pack-code="${esc(it.code)}" value="${divVal}" placeholder="1" title="Auto: ${it.excelPackQty || 1} — enter divisor (e.g. 10000) to override" />
+          </td>
+          <td class="num each-cost-cell" data-each-code="${esc(it.code)}"><strong>${eachVal}</strong></td>
           <td class="num">${weightTxt}</td>
           <td>${pdfCellHtml}</td>
           <td>${statusBadges}</td>
@@ -252,7 +271,7 @@
       `;
     }).join("");
 
-    els.stockTbody.innerHTML = rowsHtml || `<tr><td colspan="11" style="text-align:center;padding:24px;color:var(--muted);">No matching items found.</td></tr>`;
+    els.stockTbody.innerHTML = rowsHtml || `<tr><td colspan="13" style="text-align:center;padding:24px;color:var(--muted);">No matching items found.</td></tr>`;
 
     const imgEls = els.stockTbody.querySelectorAll("img[data-lazy-code]");
     for (const imgEl of imgEls) {
@@ -298,8 +317,9 @@
         "cn_cost": it.rawCostPence,
         "cn_unitw": it.rawUnitWeight,
         "cn_allowpo": it.allowPo ? "TRUE" : "FALSE",
-        "Cost (£)": it.costGBP,
-        "Pack Qty": it.packQty || 0,
+        "Pack Cost (£)": it.costGBP,
+        "Pack Divisor": it.packQty || 1,
+        "Each (£)": calcEffectiveEach(it),
         "Calc Weight (kg)": it.unitWeightKg || 0,
         "Weight Unit": it.unitWeightKg > 0 ? (it.weightPerMetre ? "kg/m" : "kg/ea") : "-",
         "Image File": imgMeta ? imgMeta.file : "",
@@ -521,6 +541,23 @@
     if (!file) return;
     if (/\.json$/i.test(file.name)) handleJsonFile(file);
     else handleExcelFile(file);
+  });
+
+  // Live Pack Divisor edit
+  els.stockTbody.addEventListener("input", async (e) => {
+    const inp = e.target.closest("input.pack-input");
+    if (!inp) return;
+    const code = inp.dataset.packCode;
+    const updatedItem = await Store.setPackOverride(code, inp.value);
+    if (updatedItem) {
+      inp.classList.toggle("pack-overridden", updatedItem.packOverridden);
+      const tr = inp.closest("tr");
+      const eachCell = tr?.querySelector(".each-cost-cell");
+      if (eachCell) {
+        eachCell.innerHTML = `<strong>${formatEachCost(calcEffectiveEach(updatedItem))}</strong>`;
+      }
+      updateStats();
+    }
   });
 
   els.stockTbody.addEventListener("click", async (e) => {

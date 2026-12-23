@@ -33,15 +33,15 @@
 
   function extractPackCount(text) {
     const s = String(text || "");
-    let m = s.match(/(\d[\d,]*)\s*(?:per\s*pack|pack|pk)\b/i);
+    let m = s.match(/(\d[\d,]*)\s*(?:per\s*(?:pack|box)|pack|box|pk)\b/i);
     if (m) {
       const v = parseFloat(m[1].replace(/,/g, ""));
-      if (v > 0) return v;
+      if (v > 1) return v;
     }
-    m = s.match(/\bpack\s*(?:of\s*)?(\d[\d,]*)/i);
+    m = s.match(/\b(?:pack|box)\s*(?:of\s*)?(\d[\d,]*)/i);
     if (m) {
       const v = parseFloat(m[1].replace(/,/g, ""));
-      if (v > 0) return v;
+      if (v > 1) return v;
     }
     return 0;
   }
@@ -122,8 +122,7 @@
         const row = rawRows[r];
         const code = String(row[colRef] ?? "").trim().toUpperCase();
         const desc = String(row[colDesc] ?? "").trim();
-        if (!code) continue;
-        if (seen.has(code)) continue;
+        if (!code || seen.has(code)) continue;
         seen.add(code);
 
         const lengthM = num(row[colLength]);
@@ -131,7 +130,7 @@
         const cfDesc = String(row[colCfDesc] ?? "").trim();
         const rawCostPence = num(row[colCost]);
         const costGBP = Math.round((rawCostPence / 100) * 10000) / 10000;
-        const packQty = extractPackCount(cfName) || extractPackCount(cfDesc);
+        const excelPackQty = extractPackCount(cfName) || extractPackCount(cfDesc) || extractPackCount(desc);
 
         const rawUnitW = Math.max(0, num(row[colUnitW]));
         const isPerMetre = isPerMetreText(cfDesc);
@@ -150,7 +149,9 @@
           cfDesc,
           rawCostPence,
           costGBP,
-          packQty,
+          excelPackQty,
+          packQty: excelPackQty,
+          packOverridden: false,
           rawUnitWeight: rawUnitW,
           unitWeightKg,
           weightPerMetre,
@@ -173,6 +174,7 @@
 
         const stockType = String(row[colType] ?? "").trim();
         const costGBP = Math.round(num(row[colCost]) * 10000) / 10000;
+        const excelPackQty = extractPackCount(stockType) || extractPackCount(desc);
 
         items.push({
           code,
@@ -183,7 +185,9 @@
           cfDesc: stockType,
           rawCostPence: Math.round(costGBP * 100),
           costGBP,
-          packQty: extractPackCount(stockType),
+          excelPackQty,
+          packQty: excelPackQty,
+          packOverridden: false,
           rawUnitWeight: 0,
           unitWeightKg: 0,
           weightPerMetre: isPerMetreText(stockType),

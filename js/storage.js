@@ -1,7 +1,6 @@
 (function (global) {
   "use strict";
 
-  
   const StockHub = (global.StockHub = global.StockHub || {});
   const DB_NAME = "securodoor_stock_hub_v1";
   const DB_VERSION = 2;
@@ -14,8 +13,10 @@
     stockData: null,
     imageIndex: { schemaVersion: 1, updatedAt: null, imageBaseUrl: "", images: {} },
     pdfIndex: { schemaVersion: 1, updatedAt: null, pdfBaseUrl: "", pdfs: {} },
+    packOverrides: {},
     pendingCodes: new Set(),
     pendingPdfCodes: new Set(),
+    pendingOverrideCodes: new Set(),
     diffMap: new Map(),
     settings: {
       workerUrl: "",
@@ -98,17 +99,46 @@
     }
   }
 
+  function applyPackOverridesToStockData() {
+    if (!state.stockData || !Array.isArray(state.stockData.items)) return;
+    const ov = state.packOverrides || {};
+    for (const item of state.stockData.items) {
+      if (item.excelPackQty === undefined) {
+        item.excelPackQty = item.packOverridden ? 0 : (item.packQty || 0);
+      }
+      const customDiv = Number(ov[item.code]) || 0;
+      if (customDiv > 1) {
+        item.packQty = customDiv;
+        item.packOverridden = true;
+      } else {
+        item.packQty = item.excelPackQty || 0;
+        item.packOverridden = false;
+      }
+    }
+  }
+
   async function init() {
     db = await openDb();
     const savedStock = await idbGet("meta", "stockData");
     const savedImages = await idbGet("meta", "imageIndex");
     const savedPdfs = await idbGet("meta", "pdfIndex");
+    const savedOverrides = await idbGet("meta", "packOverrides");
     const savedPending = await idbGet("meta", "pendingCodes");
     const savedPendingPdfs = await idbGet("meta", "pendingPdfCodes");
+    const savedPendingOv = await idbGet("meta", "pendingOverrideCodes");
     const savedSettings = await idbGet("meta", "settings");
 
     if (savedSettings) {
       state.settings = Object.assign(state.settings, savedSettings);
+    }
+
+    if (savedOverrides && typeof savedOverrides === "object") {
+      state.packOverrides = savedOverrides;
+    } else {
+      const remoteOv = await tryFetchJson("pack-overrides.json");
+      if (remoteOv && typeof remoteOv === "object") {
+        state.packOverrides = remoteOv;
+      }
     }
 
     if (savedStock) {
@@ -119,6 +149,8 @@
         state.stockData = remoteStock;
       }
     }
+
+    applyPackOverridesToStockData();
 
     if (savedImages && savedImages.images) {
       state.imageIndex = savedImages;
@@ -138,19 +170,36 @@
       }
     }
 
-    if (Array.isArray(savedPending)) {
-      state.pendingCodes = new Set(savedPending);
-    }
-    if (Array.isArray(savedPendingPdfs)) {
-      state.pendingPdfCodes = new Set(savedPendingPdfs);
-    }
+    if (Array.isArray(savedPending)) state.pendingCodes = new Set(savedPending);
+    if (Array.isArray(savedPendingPdfs)) state.pendingPdfCodes = new Set(savedPendingPdfs);
+    if (Array.isArray(savedPendingOv)) state.pendingOverrideCodes = new Set(savedPendingOv);
   }
 
   async function saveStockData(newStockData) {
     const prevItems = state.stockData ? state.stockData.items : [];
     state.diffMap = StockHub.Excel.diffStockItems(newStockData.items, prevItems);
     state.stockData = newStockData;
-    await idbPut("meta", "stockData", newStockData);
+    applyPackOverridesToStockData();
+    await idbPut("meta", "stockData", state.stockData);
+  }
+
+  async function setPackOverride(code, divisor) {
+    const key = String(code || "").trim().toUpperCase();
+    if (!key) return null;
+    const d = Math.round(Number(divisor) || 0);
+    if (d > 1) {
+      state.packOverrides[key] = d;
+    } else {
+      delete state.packOverrides[key];
+    }
+    applyPackOverridesToStockData();
+    state.pendingOverrideCodes.add(key);
+
+    await idbPut("meta", "packOverrides", state.packOverrides);
+    if (state.stockData) await idbPut("meta", "stockData", state.stockData);
+    await idbPut("meta", "pendingOverrideCodes", Array.from(state.pendingOverrideCodes));
+
+    return state.stockData?.items.find(i => i.code === key) || null;
   }
 
   async function saveSettings(newSettings) {
@@ -174,9 +223,7 @@
     const file = `${sanitizeFilename(key)}.${ext}`;
 
     await idbPut("images", key, blob);
-    if (objectUrlCache.has(key)) {
-      URL.revokeObjectURL(objectUrlCache.get(key));
-    }
+    if (objectUrlCache.has(key)) URL.revokeObjectURL(objectUrlCache.get(key));
     objectUrlCache.set(key, URL.createObjectURL(blob));
 
     state.imageIndex.updatedAt = new Date().toISOString();
@@ -233,9 +280,7 @@
     const file = `${sanitizeFilename(key)}.pdf`;
 
     await idbPut("pdfs", key, fileOrBlob);
-    if (pdfUrlCache.has(key)) {
-      URL.revokeObjectURL(pdfUrlCache.get(key));
-    }
+    if (pdfUrlCache.has(key)) URL.revokeObjectURL(pdfUrlCache.get(key));
     pdfUrlCache.set(key, URL.createObjectURL(fileOrBlob));
 
     state.pdfIndex.updatedAt = new Date().toISOString();
@@ -347,55 +392,6 @@
     });
   }
 
-  async function importLegacyImageMap(legacyMap, baseUrl, onLog) {
-    const log = (msg) => { if (onLog) onLog(msg); };
-    const cleanBase = baseUrl.endsWith("/") ? baseUrl : baseUrl + "/";
-    const entries = Object.entries(legacyMap || {});
-    let imported = 0;
-    const failed = [];
-
-    log(`Migrating ${entries.length} image(s) from ${cleanBase}...`);
-
-    for (let i = 0; i < entries.length; i++) {
-      const [rawCode, relPath] = entries[i];
-      const code = String(rawCode || "").trim().toUpperCase();
-      const path = String(relPath || "").trim().replace(/^\/+/, "");
-      if (!code || !path) continue;
-
-      const fullUrl = new URL(path, cleanBase).href;
-      try {
-        const resp = await fetch(fullUrl);
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        const rawBlob = await resp.blob();
-
-        let finalBlob = rawBlob;
-        let dims;
-        if (rawBlob.type === "image/webp") {
-          dims = await getImageDims(rawBlob);
-          if (dims.width > 600 || dims.height > 600) {
-            const resized = await resizeToWebp(rawBlob, 480, 0.85);
-            finalBlob = resized.blob;
-            dims = { width: resized.width, height: resized.height };
-          }
-        } else {
-          const converted = await resizeToWebp(rawBlob, 480, 0.85);
-          finalBlob = converted.blob;
-          dims = { width: converted.width, height: converted.height };
-        }
-
-        await setPartImage(code, finalBlob, dims);
-        imported++;
-        log(`[${i + 1}/${entries.length}] ✓ Imported ${code} (${(finalBlob.size / 1024).toFixed(1)} KB)`);
-      } catch (err) {
-        failed.push({ code, path, error: err.message });
-        log(`[${i + 1}/${entries.length}] ✗ Failed ${code}: ${err.message}`);
-      }
-    }
-
-    log(`Done! Imported: ${imported}, Failed: ${failed.length}`);
-    return { imported, failed };
-  }
-
   async function importLocalImageFiles(legacyMap, fileList, skipExisting, onLog) {
     const log = (msg) => { if (onLog) onLog(msg); };
     const entries = Object.entries(legacyMap || {});
@@ -431,11 +427,8 @@
       const baseTarget = relTarget.split("/").pop();
       let matchFile = null;
       const relHit = byRelPath.find(item => item.rel === relTarget || item.rel.endsWith("/" + relTarget));
-      if (relHit) {
-        matchFile = relHit.file;
-      } else if (baseTarget && byName.has(baseTarget)) {
-        matchFile = byName.get(baseTarget);
-      }
+      if (relHit) matchFile = relHit.file;
+      else if (baseTarget && byName.has(baseTarget)) matchFile = byName.get(baseTarget);
 
       if (!matchFile) {
         missing++;
@@ -482,6 +475,7 @@
     }
     zip.file("part-images.json", JSON.stringify(state.imageIndex, null, 2));
     zip.file("part-pdfs.json", JSON.stringify(state.pdfIndex, null, 2));
+    zip.file("pack-overrides.json", JSON.stringify(state.packOverrides, null, 2));
 
     const imgFolder = zip.folder("images");
     for (const [code, meta] of Object.entries(state.imageIndex.images || {})) {
@@ -516,8 +510,8 @@
     if (!token) throw new Error("Enter your Admin Passkey first.");
 
     state.pdfIndex.pdfBaseUrl = derivePdfBaseUrl();
+    applyPackOverridesToStockData();
 
-    // 1. Upload pending images
     const pendingImgs = Array.from(state.pendingCodes);
     log(`Uploading ${pendingImgs.length} pending image(s)...`);
 
@@ -540,8 +534,7 @@
           body: blob
         });
         if (!resp.ok) {
-          const errTxt = await resp.text();
-          throw new Error(`Image upload failed for ${code}: ${resp.status} ${errTxt}`);
+          throw new Error(`Image upload failed for ${code}: ${resp.status} ${await respError(resp)}`);
         }
         state.pendingCodes.delete(code);
         if ((i + 1) % 10 === 0) {
@@ -553,7 +546,6 @@
       await idbPut("meta", "pendingCodes", Array.from(state.pendingCodes));
     }
 
-    // 2. Upload pending PDFs
     const pendingPdfs = Array.from(state.pendingPdfCodes);
     if (pendingPdfs.length > 0) {
       log(`Uploading ${pendingPdfs.length} pending PDF drawing(s)...`);
@@ -576,8 +568,7 @@
             body: blob
           });
           if (!resp.ok) {
-            const errTxt = await resp.text();
-            throw new Error(`PDF upload failed for ${code}: ${resp.status} ${errTxt}`);
+            throw new Error(`PDF upload failed for ${code}: ${resp.status} ${await respError(resp)}`);
           }
           state.pendingPdfCodes.delete(code);
           await idbDelete("pdfs", code);
@@ -593,8 +584,7 @@
       }
     }
 
-    // 3. Publish JSON indexes to R2 & GitHub
-    log("Publishing stock-data.json, part-images.json & part-pdfs.json...");
+    log("Publishing stock-data.json, part-images.json, part-pdfs.json & pack-overrides.json...");
     const pubResp = await fetch(`${workerUrl}/api/publish`, {
       method: "POST",
       headers: {
@@ -604,18 +594,20 @@
       body: JSON.stringify({
         stockData: state.stockData,
         partImages: state.imageIndex,
-        partPdfs: state.pdfIndex
+        partPdfs: state.pdfIndex,
+        packOverrides: state.packOverrides
       })
     });
     if (!pubResp.ok) {
-      const errTxt = await respError(pubResp);
-      throw new Error(`Publish failed: ${pubResp.status} ${errTxt}`);
+      throw new Error(`Publish failed: ${pubResp.status} ${await respError(pubResp)}`);
     }
 
     state.pendingCodes.clear();
     state.pendingPdfCodes.clear();
+    state.pendingOverrideCodes.clear();
     await idbPut("meta", "pendingCodes", []);
     await idbPut("meta", "pendingPdfCodes", []);
+    await idbPut("meta", "pendingOverrideCodes", []);
     log("✓ Live publish complete!");
   }
 
@@ -652,8 +644,10 @@
     state.stockData = null;
     state.imageIndex = { schemaVersion: 1, updatedAt: null, imageBaseUrl: "", images: {} };
     state.pdfIndex = { schemaVersion: 1, updatedAt: null, pdfBaseUrl: "", pdfs: {} };
+    state.packOverrides = {};
     state.pendingCodes.clear();
     state.pendingPdfCodes.clear();
+    state.pendingOverrideCodes.clear();
     state.diffMap.clear();
   }
 
@@ -661,6 +655,7 @@
     init,
     getState: () => state,
     saveStockData,
+    setPackOverride,
     saveSettings,
     setPartImage,
     removePartImage,
@@ -669,7 +664,6 @@
     removePartPdf,
     getPdfUrl,
     resizeToWebp,
-    importLegacyImageMap,
     importLocalImageFiles,
     exportZipBundle,
     publishLive,
