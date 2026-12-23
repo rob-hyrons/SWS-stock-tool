@@ -1,6 +1,7 @@
 (function (global) {
   "use strict";
 
+  
   const StockHub = (global.StockHub = global.StockHub || {});
   const DB_NAME = "securodoor_stock_hub_v1";
   const DB_VERSION = 2;
