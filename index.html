@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SWS-- Stock &amp; Information Hub</title>
-  <link rel="stylesheet" href="css/styles.css?v=3" />
+  <title>SWS Stock &amp; Information Hub</title>
+  <link rel="stylesheet" href="css/styles.css?v=4" />
 </head>
 <body>
   <header class="app-header">
@@ -42,7 +42,7 @@
       <span class="k">With PDFs</span>
       <strong id="statWithPdf">0</strong>
     </button>
-    <button type="button" class="stat-pill info stat-filter-btn" data-stat-filter="pending" title="Click to filter pending image/PDF uploads">
+    <button type="button" class="stat-pill info stat-filter-btn" data-stat-filter="pending" title="Click to filter pending uploads/changes">
       <span class="k">Pending Publish</span>
       <strong id="statPending">0</strong>
     </button>
@@ -59,7 +59,8 @@
         <option value="missing_img">Missing Image</option>
         <option value="with_pdf">With PDF Drawing</option>
         <option value="missing_pdf">Missing PDF Drawing</option>
-        <option value="pending">Pending Upload</option>
+        <option value="pack_items">With Pack Divisor (&gt;1)</option>
+        <option value="pending">Pending Publish</option>
         <option value="linear">Linear (kg/m)</option>
         <option value="discrete">Discrete (kg/ea)</option>
         <option value="changed">Changed vs Previous Import</option>
@@ -81,17 +82,19 @@
     <table class="stock-table hidden" id="stockTable">
       <thead>
         <tr>
-          <th style="width:62px;">Image</th>
-          <th style="width:120px;">Code</th>
+          <th style="width:60px;">Image</th>
+          <th style="width:115px;">Code</th>
           <th>Description</th>
-          <th style="width:105px;">Supplier</th>
-          <th style="width:115px;">Unit / Pack</th>
-          <th class="num" style="width:78px;">Len (m)</th>
-          <th class="num" style="width:88px;">Cost (&pound;)</th>
-          <th class="num" style="width:108px;">Weight</th>
-          <th style="width:118px;">Drawing PDF</th>
-          <th style="width:85px;">Status</th>
-          <th style="width:105px;">Action</th>
+          <th style="width:95px;">Supplier</th>
+          <th style="width:105px;">Unit / Pack</th>
+          <th class="num" style="width:72px;">Len (m)</th>
+          <th class="num" style="width:82px;">Pack Cost</th>
+          <th class="num" style="width:98px;" title="Override pack count/divisor (e.g. 10000 for box of 10,000)">Pack Divisor</th>
+          <th class="num" style="width:90px;">Each (&pound;)</th>
+          <th class="num" style="width:102px;">Weight</th>
+          <th style="width:110px;">Drawing PDF</th>
+          <th style="width:82px;">Status</th>
+          <th style="width:96px;">Action</th>
         </tr>
       </thead>
       <tbody id="stockTbody"></tbody>
@@ -241,8 +244,8 @@
 
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.2/dist/jszip.min.js"></script>
-  <script src="js/excel-to-json.js?v=1"></script>
-  <script src="js/storage.js?v=4"></script>
-  <script src="js/app.js?v=4"></script>
+  <script src="js/excel-to-json.js?v=2"></script>
+  <script src="js/storage.js?v=5"></script>
+  <script src="js/app.js?v=5"></script>
 </body>
 </html>
