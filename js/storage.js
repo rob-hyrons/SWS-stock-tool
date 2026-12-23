@@ -395,6 +395,82 @@
     return { imported, failed };
   }
 
+  async function importLocalImageFiles(legacyMap, fileList, skipExisting, onLog) {
+    const log = (msg) => { if (onLog) onLog(msg); };
+    const entries = Object.entries(legacyMap || {});
+    const files = Array.from(fileList || []);
+
+    const byRelPath = [];
+    const byName = new Map();
+    for (const f of files) {
+      const rel = String(f.webkitRelativePath || f.name || "").replace(/\\/g, "/").toLowerCase();
+      byRelPath.push({ rel, file: f });
+      const base = String(f.name || "").toLowerCase();
+      if (base && !byName.has(base)) byName.set(base, f);
+    }
+
+    let imported = 0;
+    let skipped = 0;
+    let missing = 0;
+
+    log(`Scanning ${entries.length} mapping(s) against ${files.length} local file(s)...`);
+
+    for (let i = 0; i < entries.length; i++) {
+      const [rawCode, rawPath] = entries[i];
+      const code = String(rawCode || "").trim().toUpperCase();
+      const relTarget = String(rawPath || "").trim().replace(/^\/+/, "").replace(/\\/g, "/").toLowerCase();
+      if (!code || !relTarget) continue;
+
+      if (skipExisting && state.imageIndex.images[code]) {
+        skipped++;
+        log(`[${i + 1}/${entries.length}] — Skipped ${code} (already has image)`);
+        continue;
+      }
+
+      const baseTarget = relTarget.split("/").pop();
+      let matchFile = null;
+      const relHit = byRelPath.find(item => item.rel === relTarget || item.rel.endsWith("/" + relTarget));
+      if (relHit) {
+        matchFile = relHit.file;
+      } else if (baseTarget && byName.has(baseTarget)) {
+        matchFile = byName.get(baseTarget);
+      }
+
+      if (!matchFile) {
+        missing++;
+        log(`[${i + 1}/${entries.length}] ✗ Missing ${code} (${rawPath})`);
+        continue;
+      }
+
+      try {
+        let finalBlob = matchFile;
+        let dims;
+        if (matchFile.type === "image/webp") {
+          dims = await getImageDims(matchFile);
+          if (dims.width > 600 || dims.height > 600) {
+            const resized = await resizeToWebp(matchFile, 480, 0.85);
+            finalBlob = resized.blob;
+            dims = { width: resized.width, height: resized.height };
+          }
+        } else {
+          const converted = await resizeToWebp(matchFile, 480, 0.85);
+          finalBlob = converted.blob;
+          dims = { width: converted.width, height: converted.height };
+        }
+
+        await setPartImage(code, finalBlob, dims);
+        imported++;
+        log(`[${i + 1}/${entries.length}] ✓ Imported ${code} (${(finalBlob.size / 1024).toFixed(1)} KB)`);
+      } catch (err) {
+        missing++;
+        log(`[${i + 1}/${entries.length}] ✗ Error ${code}: ${err.message}`);
+      }
+    }
+
+    log(`Done! Imported: ${imported} | Skipped existing: ${skipped} | Missing/Error: ${missing}`);
+    return { imported, skipped, missing };
+  }
+
   async function exportZipBundle() {
     if (typeof JSZip === "undefined") {
       throw new Error("JSZip library did not load.");
@@ -424,6 +500,10 @@
     a.download = "sws-stock-hub-bundle.zip";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  async function respError(resp) {
+    try { return await resp.text(); } catch { return ""; }
   }
 
   async function publishLive(onLog) {
@@ -499,6 +579,11 @@
             throw new Error(`PDF upload failed for ${code}: ${resp.status} ${errTxt}`);
           }
           state.pendingPdfCodes.delete(code);
+          await idbDelete("pdfs", code);
+          if (pdfUrlCache.has(code)) {
+            URL.revokeObjectURL(pdfUrlCache.get(code));
+            pdfUrlCache.delete(code);
+          }
           await idbPut("meta", "pendingPdfCodes", Array.from(state.pendingPdfCodes));
           log(`  [${i + 1}/${pendingPdfs.length}] ✓ Uploaded ${meta.file}`);
         }
@@ -531,10 +616,6 @@
     await idbPut("meta", "pendingCodes", []);
     await idbPut("meta", "pendingPdfCodes", []);
     log("✓ Live publish complete!");
-  }
-
-  async function respError(resp) {
-    try { return await resp.text(); } catch { return ""; }
   }
 
   async function importImagesJson(jsonObj) {
@@ -588,6 +669,7 @@
     getPdfUrl,
     resizeToWebp,
     importLegacyImageMap,
+    importLocalImageFiles,
     exportZipBundle,
     publishLive,
     importImagesJson,

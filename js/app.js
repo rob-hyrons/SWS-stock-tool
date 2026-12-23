@@ -11,6 +11,9 @@
   let activePdfCode = null;
   let stagedPdfFile = null;
 
+  let stagedMigrateMap = null;
+  let stagedMigrateFiles = null;
+
   const els = {
     excelInput: document.getElementById("excelInput"),
     importExcelBtn: document.getElementById("importExcelBtn"),
@@ -74,7 +77,15 @@
     publishLog: document.getElementById("publishLog"),
     saveSettingsBtn: document.getElementById("saveSettingsBtn"),
     publishNowBtn: document.getElementById("publishNowBtn"),
-    clearLocalBtn: document.getElementById("clearLocalBtn")
+    clearLocalBtn: document.getElementById("clearLocalBtn"),
+    migrateSkipExisting: document.getElementById("migrateSkipExisting"),
+    migrateJsonInput: document.getElementById("migrateJsonInput"),
+    pickMigrateJsonBtn: document.getElementById("pickMigrateJsonBtn"),
+    migrateJsonStatus: document.getElementById("migrateJsonStatus"),
+    migrateFolderInput: document.getElementById("migrateFolderInput"),
+    pickMigrateFolderBtn: document.getElementById("pickMigrateFolderBtn"),
+    migrateFolderStatus: document.getElementById("migrateFolderStatus"),
+    runLocalMigrateBtn: document.getElementById("runLocalMigrateBtn")
   };
 
   if (els.adminTokenInput) {
@@ -345,24 +356,12 @@
       }
 
       if (obj && typeof obj === "object" && !Array.isArray(obj)) {
-        const count = Object.keys(obj).length;
-        const baseUrl = prompt(
-          `Detected legacy part-images.json (${count} entries).\n\nEnter the base URL where "images/parts/..." are hosted:`,
-          "https://rob-hyrons.github.io/EVO95-BOM/"
-        );
-        if (!baseUrl) return;
-
+        stagedMigrateMap = obj;
         openPublishModal();
-        els.publishLog.classList.remove("hidden");
-        els.publishLog.textContent = "";
-        els.publishNowBtn.disabled = true;
-        try {
-          await Store.importLegacyImageMap(obj, baseUrl.trim(), appendLog);
-          updatePublishSummary();
-          await renderTable();
-        } finally {
-          els.publishNowBtn.disabled = false;
-        }
+        const box = document.getElementById("migrateBox");
+        if (box) box.open = true;
+        els.migrateJsonStatus.textContent = `Loaded ${Object.keys(obj).length} mapping(s) (${file.name})`;
+        els.runLocalMigrateBtn.disabled = !(stagedMigrateMap && stagedMigrateFiles && stagedMigrateFiles.length);
         return;
       }
 
@@ -643,6 +642,53 @@
     await Store.removePartPdf(activePdfCode);
     closePdfModal();
     await renderTable();
+  });
+
+  // Local migration controls inside Publish modal
+  els.pickMigrateJsonBtn.addEventListener("click", () => els.migrateJsonInput.click());
+  els.migrateJsonInput.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error("Expected legacy part-images.json object.");
+      }
+      stagedMigrateMap = parsed;
+      els.migrateJsonStatus.textContent = `Loaded ${Object.keys(parsed).length} mapping(s) (${file.name})`;
+      els.runLocalMigrateBtn.disabled = !(stagedMigrateMap && stagedMigrateFiles && stagedMigrateFiles.length);
+    } catch (err) {
+      alert("Invalid JSON: " + err.message);
+    }
+  });
+
+  els.pickMigrateFolderBtn.addEventListener("click", () => els.migrateFolderInput.click());
+  els.migrateFolderInput.addEventListener("change", (e) => {
+    const files = e.target.files ? Array.from(e.target.files) : [];
+    if (!files.length) return;
+    stagedMigrateFiles = files;
+    els.migrateFolderStatus.textContent = `${files.length} file(s) selected`;
+    els.runLocalMigrateBtn.disabled = !(stagedMigrateMap && stagedMigrateFiles && stagedMigrateFiles.length);
+  });
+
+  els.runLocalMigrateBtn.addEventListener("click", async () => {
+    if (!stagedMigrateMap || !stagedMigrateFiles) return;
+    const skipExisting = !!(els.migrateSkipExisting && els.migrateSkipExisting.checked);
+    els.publishLog.classList.remove("hidden");
+    els.publishLog.textContent = "";
+    els.runLocalMigrateBtn.disabled = true;
+    els.publishNowBtn.disabled = true;
+    try {
+      await Store.importLocalImageFiles(stagedMigrateMap, stagedMigrateFiles, skipExisting, appendLog);
+      updatePublishSummary();
+      await renderTable();
+    } catch (err) {
+      appendLog("ERROR: " + err.message);
+    } finally {
+      els.runLocalMigrateBtn.disabled = false;
+      els.publishNowBtn.disabled = false;
+    }
   });
 
   // Publish modal controls
