@@ -84,7 +84,6 @@ export default {
     const path = url.pathname;
 
     try {
-      // Health check (use /health so "/" still serves index.html)
       if (request.method === "GET" && path === "/health") {
         return jsonResponse({
           ok: true,
@@ -94,10 +93,14 @@ export default {
         });
       }
 
-      // Public GET for JSON indexes from R2
       if (
         request.method === "GET" &&
-        (path === "/stock-data.json" || path === "/part-images.json" || path === "/part-pdfs.json")
+        (
+          path === "/stock-data.json" ||
+          path === "/part-images.json" ||
+          path === "/part-pdfs.json" ||
+          path === "/pack-overrides.json"
+        )
       ) {
         if (!env.STOCK_BUCKET) return jsonResponse({ error: "STOCK_BUCKET not bound" }, 500);
         const key = path.slice(1);
@@ -113,7 +116,6 @@ export default {
         });
       }
 
-      // Public GET for part images (/images/CODE.webp)
       if (request.method === "GET" && path.startsWith("/images/")) {
         if (!env.STOCK_BUCKET) return jsonResponse({ error: "STOCK_BUCKET not bound" }, 500);
         const filename = decodeURIComponent(path.slice("/images/".length));
@@ -134,7 +136,6 @@ export default {
         });
       }
 
-      // Public GET for part PDFs (/pdfs/CODE.pdf) — opened inline, not cached
       if (request.method === "GET" && path.startsWith("/pdfs/")) {
         if (!env.STOCK_BUCKET) return jsonResponse({ error: "STOCK_BUCKET not bound" }, 500);
         const filename = decodeURIComponent(path.slice("/pdfs/".length));
@@ -155,7 +156,6 @@ export default {
         });
       }
 
-      // Protected PUT: Upload a single image to R2
       if (request.method === "PUT" && path.startsWith("/api/image/")) {
         if (!isAuthorized(request, env)) return jsonResponse({ error: "Unauthorized" }, 401);
         if (!env.STOCK_BUCKET) return jsonResponse({ error: "STOCK_BUCKET not bound" }, 500);
@@ -174,7 +174,6 @@ export default {
         return jsonResponse({ ok: true, key: `images/${filename}`, bytes: body.byteLength });
       }
 
-      // Protected PUT: Upload a single PDF drawing to R2
       if (request.method === "PUT" && path.startsWith("/api/pdf/")) {
         if (!isAuthorized(request, env)) return jsonResponse({ error: "Unauthorized" }, 401);
         if (!env.STOCK_BUCKET) return jsonResponse({ error: "STOCK_BUCKET not bound" }, 500);
@@ -192,7 +191,6 @@ export default {
         return jsonResponse({ ok: true, key: `pdfs/${filename}`, bytes: body.byteLength });
       }
 
-      // Protected POST: Publish stock-data.json, part-images.json & part-pdfs.json to R2 + GitHub
       if (request.method === "POST" && path === "/api/publish") {
         if (!isAuthorized(request, env)) return jsonResponse({ error: "Unauthorized" }, 401);
         if (!env.STOCK_BUCKET) return jsonResponse({ error: "STOCK_BUCKET not bound" }, 500);
@@ -206,14 +204,12 @@ export default {
             httpMetadata: { contentType: "application/json; charset=utf-8" }
           });
           results.r2.push("stock-data.json");
-
-          const ghStock = await githubUpsertFile(
+          results.github.push(await githubUpsertFile(
             env,
             "stock-data.json",
             stockJson,
             `Update stock-data.json (${payload.stockData.count || 0} items)`
-          );
-          results.github.push(ghStock);
+          ));
         }
 
         if (payload.partImages) {
@@ -222,14 +218,7 @@ export default {
             httpMetadata: { contentType: "application/json; charset=utf-8" }
           });
           results.r2.push("part-images.json");
-
-          const ghImg = await githubUpsertFile(
-            env,
-            "part-images.json",
-            imgJson,
-            "Update part-images.json"
-          );
-          results.github.push(ghImg);
+          results.github.push(await githubUpsertFile(env, "part-images.json", imgJson, "Update part-images.json"));
         }
 
         if (payload.partPdfs) {
@@ -238,20 +227,21 @@ export default {
             httpMetadata: { contentType: "application/json; charset=utf-8" }
           });
           results.r2.push("part-pdfs.json");
+          results.github.push(await githubUpsertFile(env, "part-pdfs.json", pdfJson, "Update part-pdfs.json"));
+        }
 
-          const ghPdf = await githubUpsertFile(
-            env,
-            "part-pdfs.json",
-            pdfJson,
-            "Update part-pdfs.json"
-          );
-          results.github.push(ghPdf);
+        if (payload.packOverrides) {
+          const ovJson = JSON.stringify(payload.packOverrides, null, 2);
+          await env.STOCK_BUCKET.put("pack-overrides.json", ovJson, {
+            httpMetadata: { contentType: "application/json; charset=utf-8" }
+          });
+          results.r2.push("pack-overrides.json");
+          results.github.push(await githubUpsertFile(env, "pack-overrides.json", ovJson, "Update pack-overrides.json"));
         }
 
         return jsonResponse({ ok: true, results });
       }
 
-      // Everything else falls through to static assets (index.html, css, js)
       return env.ASSETS.fetch(request);
     } catch (err) {
       return jsonResponse({ error: err.message || "Worker error" }, 500);
