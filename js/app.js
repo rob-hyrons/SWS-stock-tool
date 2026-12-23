@@ -1,6 +1,7 @@
 (function (global) {
   "use strict";
 
+  
   const { Excel, Store } = global.StockHub;
 
   let currentPage = 1;
