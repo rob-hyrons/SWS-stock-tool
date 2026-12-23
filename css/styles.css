@@ -412,3 +412,18 @@ body {
   font-size: 12px;
   cursor: pointer;
 }
+.pack-input {
+  width: 82px;
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: #fff;
+}
+.pack-input.pack-overridden {
+  background: #fef3c7;
+  border-color: #d97706;
+  font-weight: 700;
+}
