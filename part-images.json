@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T09:41:52.551Z",
+  "updatedAt": "2026-12-23T09:44:52.119Z",
   "imageBaseUrl": "https://sws-stock-tool.rob-hyrons.workers.dev/images/",
   "images": {
     "AX017E0": {
@@ -982,6 +982,13 @@
       "width": 480,
       "height": 145,
       "bytes": 7806
+    },
+    "MT710P0": {
+      "file": "MT710P0.webp",
+      "v": 1,
+      "width": 480,
+      "height": 431,
+      "bytes": 27756
     }
   }
 }
