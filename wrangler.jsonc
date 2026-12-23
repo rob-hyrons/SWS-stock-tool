@@ -12,6 +12,7 @@
       "/stock-data.json",
       "/part-images.json",
       "/part-pdfs.json",
+      "/pack-overrides.json",
       "/health"
     ]
   },
