@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T18:42:13.625Z",
+  "updatedAt": "2026-12-23T09:16:44.513Z",
   "imageBaseUrl": "https://sws-stock-tool.rob-hyrons.workers.dev/images/",
   "images": {
     "AX017E0": {
@@ -709,6 +709,272 @@
       "width": 179,
       "height": 480,
       "bytes": 14110
+    },
+    "AX070C0": {
+      "file": "AX070C0.webp",
+      "v": 1,
+      "width": 474,
+      "height": 480,
+      "bytes": 13806
+    },
+    "AX070L0": {
+      "file": "AX070L0.webp",
+      "v": 1,
+      "width": 480,
+      "height": 252,
+      "bytes": 7728
+    },
+    "AX280B0": {
+      "file": "AX280B0.webp",
+      "v": 1,
+      "width": 600,
+      "height": 600,
+      "bytes": 21654
+    },
+    "AX600C0": {
+      "file": "AX600C0.webp",
+      "v": 1,
+      "width": 480,
+      "height": 480,
+      "bytes": 14556
+    },
+    "AX606E0": {
+      "file": "AX606E0.webp",
+      "v": 1,
+      "width": 600,
+      "height": 600,
+      "bytes": 12020
+    },
+    "AX658R0": {
+      "file": "AX658R0.webp",
+      "v": 1,
+      "width": 596,
+      "height": 600,
+      "bytes": 30750
+    },
+    "BS110E1": {
+      "file": "BS110E1.webp",
+      "v": 1,
+      "width": 379,
+      "height": 480,
+      "bytes": 2924
+    },
+    "BS771B1": {
+      "file": "BS771B1.webp",
+      "v": 1,
+      "width": 300,
+      "height": 300,
+      "bytes": 4806
+    },
+    "BS780B1": {
+      "file": "BS780B1.webp",
+      "v": 1,
+      "width": 300,
+      "height": 300,
+      "bytes": 3328
+    },
+    "BX050BW": {
+      "file": "BX050BW.webp",
+      "v": 1,
+      "width": 480,
+      "height": 374,
+      "bytes": 6474
+    },
+    "BX050TW": {
+      "file": "BX050TW.webp",
+      "v": 1,
+      "width": 480,
+      "height": 383,
+      "bytes": 4548
+    },
+    "BX751E0": {
+      "file": "BX751E0.webp",
+      "v": 1,
+      "width": 600,
+      "height": 600,
+      "bytes": 17650
+    },
+    "EC499O0": {
+      "file": "EC499O0.webp",
+      "v": 1,
+      "width": 480,
+      "height": 480,
+      "bytes": 7164
+    },
+    "EL301I0": {
+      "file": "EL301I0.webp",
+      "v": 1,
+      "width": 300,
+      "height": 300,
+      "bytes": 3778
+    },
+    "GU01001": {
+      "file": "GU01001.webp",
+      "v": 1,
+      "width": 480,
+      "height": 480,
+      "bytes": 5134
+    },
+    "GU031B0": {
+      "file": "GU031B0.webp",
+      "v": 1,
+      "width": 300,
+      "height": 300,
+      "bytes": 3770
+    },
+    "GU033B0": {
+      "file": "GU033B0.webp",
+      "v": 1,
+      "width": 480,
+      "height": 480,
+      "bytes": 29294
+    },
+    "GU404A0": {
+      "file": "GU404A0.webp",
+      "v": 1,
+      "width": 480,
+      "height": 428,
+      "bytes": 13418
+    },
+    "GU501PC": {
+      "file": "GU501PC.webp",
+      "v": 1,
+      "width": 512,
+      "height": 512,
+      "bytes": 5004
+    },
+    "GU800B2": {
+      "file": "GU800B2.webp",
+      "v": 1,
+      "width": 300,
+      "height": 300,
+      "bytes": 12636
+    },
+    "MK139B1": {
+      "file": "MK139B1.webp",
+      "v": 1,
+      "width": 480,
+      "height": 278,
+      "bytes": 20492
+    },
+    "MK527F0": {
+      "file": "MK527F0.webp",
+      "v": 1,
+      "width": 191,
+      "height": 480,
+      "bytes": 16478
+    },
+    "MK540F0": {
+      "file": "MK540F0.webp",
+      "v": 1,
+      "width": 191,
+      "height": 480,
+      "bytes": 17184
+    },
+    "MK708B3": {
+      "file": "MK708B3.webp",
+      "v": 1,
+      "width": 480,
+      "height": 146,
+      "bytes": 11030
+    },
+    "MT110M1": {
+      "file": "MT110M1.webp",
+      "v": 1,
+      "width": 225,
+      "height": 225,
+      "bytes": 658
+    },
+    "MT850A1": {
+      "file": "MT850A1.webp",
+      "v": 1,
+      "width": 301,
+      "height": 226,
+      "bytes": 1128
+    },
+    "MT902M2": {
+      "file": "MT902M2.webp",
+      "v": 1,
+      "width": 248,
+      "height": 203,
+      "bytes": 1612
+    },
+    "MT909M0": {
+      "file": "MT909M0.webp",
+      "v": 1,
+      "width": 408,
+      "height": 490,
+      "bytes": 4150
+    },
+    "SL300WH": {
+      "file": "SL300WH.webp",
+      "v": 1,
+      "width": 422,
+      "height": 480,
+      "bytes": 6508
+    },
+    "SL404A0": {
+      "file": "SL404A0.webp",
+      "v": 1,
+      "width": 480,
+      "height": 333,
+      "bytes": 6116
+    },
+    "TEXT": {
+      "file": "TEXT.webp",
+      "v": 1,
+      "width": 447,
+      "height": 447,
+      "bytes": 4508
+    },
+    "WI016WS": {
+      "file": "WI016WS.webp",
+      "v": 1,
+      "width": 594,
+      "height": 336,
+      "bytes": 1698
+    },
+    "WI022WS": {
+      "file": "WI022WS.webp",
+      "v": 1,
+      "width": 554,
+      "height": 554,
+      "bytes": 5348
+    },
+    "WI025WS": {
+      "file": "WI025WS.webp",
+      "v": 1,
+      "width": 279,
+      "height": 255,
+      "bytes": 2020
+    },
+    "WI040WS": {
+      "file": "WI040WS.webp",
+      "v": 1,
+      "width": 554,
+      "height": 554,
+      "bytes": 5562
+    },
+    "WI118WS": {
+      "file": "WI118WS.webp",
+      "v": 1,
+      "width": 255,
+      "height": 291,
+      "bytes": 4730
+    },
+    "WI128WS": {
+      "file": "WI128WS.webp",
+      "v": 1,
+      "width": 400,
+      "height": 400,
+      "bytes": 9892
+    },
+    "WI191WS": {
+      "file": "WI191WS.webp",
+      "v": 1,
+      "width": 255,
+      "height": 291,
+      "bytes": 4730
     }
   }
 }
