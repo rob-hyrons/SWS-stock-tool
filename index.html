@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SWS Stock &amp; Information Hub</title>
-  <link rel="stylesheet" href="css/styles.css?v=2" />
+  <link rel="stylesheet" href="css/styles.css?v=3" />
 </head>
 <body>
   <header class="app-header">
@@ -203,6 +203,30 @@
           <label for="imageBaseUrlInput">Public R2 Image Base URL (embedded in part-images.json)</label>
           <input type="url" id="imageBaseUrlInput" placeholder="https://sws-stock-tool.rob-hyrons.workers.dev/images/" />
         </div>
+
+        <details class="migrate-box" id="migrateBox">
+          <summary>Migrate Local Images (from another BOM folder)</summary>
+          <div class="migrate-grid">
+            <label class="checkbox-inline">
+              <input type="checkbox" id="migrateSkipExisting" checked />
+              Skip codes that already have an image in SWS Stock Hub
+            </label>
+            <div class="migrate-row">
+              <input type="file" id="migrateJsonInput" accept=".json" hidden />
+              <button type="button" class="btn btn-sm btn-secondary" id="pickMigrateJsonBtn">1. Choose part-images.json</button>
+              <span class="muted" id="migrateJsonStatus">No JSON selected</span>
+            </div>
+            <div class="migrate-row">
+              <input type="file" id="migrateFolderInput" webkitdirectory multiple hidden />
+              <button type="button" class="btn btn-sm btn-secondary" id="pickMigrateFolderBtn">2. Choose images/parts folder</button>
+              <span class="muted" id="migrateFolderStatus">No folder selected</span>
+            </div>
+            <div>
+              <button type="button" class="btn btn-sm btn-primary" id="runLocalMigrateBtn" disabled>Import Matched Images</button>
+            </div>
+          </div>
+        </details>
+
         <div class="publish-summary" id="publishSummary"></div>
         <pre class="publish-log hidden" id="publishLog"></pre>
       </div>
@@ -218,7 +242,7 @@
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.2/dist/jszip.min.js"></script>
   <script src="js/excel-to-json.js?v=1"></script>
-  <script src="js/storage.js?v=3"></script>
-  <script src="js/app.js?v=3"></script>
+  <script src="js/storage.js?v=4"></script>
+  <script src="js/app.js?v=4"></script>
 </body>
 </html>
