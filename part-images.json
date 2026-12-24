@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T15:30:34.749Z",
+  "updatedAt": "2026-12-24T15:31:53.850Z",
   "imageBaseUrl": "https://sws-stock-tool.rob-hyrons.workers.dev/images/",
   "images": {
     "AX017E0": {
@@ -1150,6 +1150,13 @@
       "width": 480,
       "height": 480,
       "bytes": 4662
+    },
+    "GU101B0": {
+      "file": "GU101B0.webp",
+      "v": 1,
+      "width": 300,
+      "height": 300,
+      "bytes": 5366
     }
   }
 }
