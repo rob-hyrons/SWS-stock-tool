@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T15:35:01.810Z",
+  "updatedAt": "2026-12-24T15:57:04.445Z",
   "imageBaseUrl": "https://sws-stock-tool.rob-hyrons.workers.dev/images/",
   "images": {
     "AX017E0": {
@@ -1171,6 +1171,13 @@
       "width": 467,
       "height": 480,
       "bytes": 12628
+    },
+    "EC845O0": {
+      "file": "EC845O0.webp",
+      "v": 1,
+      "width": 480,
+      "height": 480,
+      "bytes": 21336
     }
   }
 }
