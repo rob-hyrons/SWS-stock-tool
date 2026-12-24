@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T14:52:48.849Z",
+  "updatedAt": "2026-12-24T14:53:16.440Z",
   "imageBaseUrl": "https://sws-stock-tool.rob-hyrons.workers.dev/images/",
   "images": {
     "AX017E0": {
@@ -1087,6 +1087,13 @@
       "width": 447,
       "height": 447,
       "bytes": 8682
+    },
+    "SL770WH": {
+      "file": "SL770WH.webp",
+      "v": 1,
+      "width": 480,
+      "height": 480,
+      "bytes": 3516
     }
   }
 }
