@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T14:50:24.179Z",
+  "updatedAt": "2026-12-24T14:52:48.849Z",
   "imageBaseUrl": "https://sws-stock-tool.rob-hyrons.workers.dev/images/",
   "images": {
     "AX017E0": {
@@ -1080,6 +1080,13 @@
       "width": 300,
       "height": 300,
       "bytes": 3860
+    },
+    "EL770A0": {
+      "file": "EL770A0.webp",
+      "v": 1,
+      "width": 447,
+      "height": 447,
+      "bytes": 8682
     }
   }
 }
