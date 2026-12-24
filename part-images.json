@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T15:31:53.850Z",
+  "updatedAt": "2026-12-24T15:34:37.215Z",
   "imageBaseUrl": "https://sws-stock-tool.rob-hyrons.workers.dev/images/",
   "images": {
     "AX017E0": {
@@ -1157,6 +1157,13 @@
       "width": 300,
       "height": 300,
       "bytes": 5366
+    },
+    "GU750A1": {
+      "file": "GU750A1.webp",
+      "v": 1,
+      "width": 467,
+      "height": 480,
+      "bytes": 12628
     }
   }
 }
