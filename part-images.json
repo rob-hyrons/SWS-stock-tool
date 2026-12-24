@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T15:29:14.245Z",
+  "updatedAt": "2026-12-24T15:30:34.749Z",
   "imageBaseUrl": "https://sws-stock-tool.rob-hyrons.workers.dev/images/",
   "images": {
     "AX017E0": {
@@ -1143,6 +1143,13 @@
       "width": 275,
       "height": 183,
       "bytes": 4958
+    },
+    "BS730B4": {
+      "file": "BS730B4.webp",
+      "v": 1,
+      "width": 480,
+      "height": 480,
+      "bytes": 4662
     }
   }
 }
