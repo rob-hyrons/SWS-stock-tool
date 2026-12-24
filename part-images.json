@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T14:53:16.440Z",
+  "updatedAt": "2026-12-24T15:00:08.083Z",
   "imageBaseUrl": "https://sws-stock-tool.rob-hyrons.workers.dev/images/",
   "images": {
     "AX017E0": {
@@ -1094,6 +1094,13 @@
       "width": 480,
       "height": 480,
       "bytes": 3516
+    },
+    "BX600N0": {
+      "file": "BX600N0.webp",
+      "v": 1,
+      "width": 252,
+      "height": 300,
+      "bytes": 2972
     }
   }
 }
