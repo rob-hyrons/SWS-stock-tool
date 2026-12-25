@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T00:45:51.454Z",
+  "updatedAt": "2026-12-25T00:47:04.803Z",
   "imageBaseUrl": "https://sws-stock-tool.rob-hyrons.workers.dev/images/",
   "images": {
     "AX017E0": {
@@ -1241,6 +1241,13 @@
       "width": 447,
       "height": 447,
       "bytes": 15018
+    },
+    "WI063WS": {
+      "file": "WI063WS.webp",
+      "v": 1,
+      "width": 480,
+      "height": 480,
+      "bytes": 14092
     }
   }
 }
