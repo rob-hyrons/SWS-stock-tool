@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T00:43:39.493Z",
+  "updatedAt": "2026-12-25T00:44:21.366Z",
   "imageBaseUrl": "https://sws-stock-tool.rob-hyrons.workers.dev/images/",
   "images": {
     "AX017E0": {
@@ -1227,6 +1227,13 @@
       "width": 359,
       "height": 480,
       "bytes": 16980
+    },
+    "MT850M1": {
+      "file": "MT850M1.webp",
+      "v": 1,
+      "width": 169,
+      "height": 36,
+      "bytes": 544
     }
   }
 }
