@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T23:25:10.331Z",
+  "updatedAt": "2026-12-25T23:34:40.562Z",
   "imageBaseUrl": "https://sws-stock-tool.rob-hyrons.workers.dev/images/",
   "images": {
     "AX017E0": {
@@ -1262,6 +1262,13 @@
       "width": 480,
       "height": 237,
       "bytes": 6952
+    },
+    "PC500E0": {
+      "file": "PC500E0.webp",
+      "v": 1,
+      "width": 143,
+      "height": 480,
+      "bytes": 10700
     }
   }
 }
