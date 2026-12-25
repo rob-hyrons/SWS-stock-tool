@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T00:44:21.366Z",
+  "updatedAt": "2026-12-25T00:45:51.454Z",
   "imageBaseUrl": "https://sws-stock-tool.rob-hyrons.workers.dev/images/",
   "images": {
     "AX017E0": {
@@ -1234,6 +1234,13 @@
       "width": 169,
       "height": 36,
       "bytes": 544
+    },
+    "GA403S0": {
+      "file": "GA403S0.webp",
+      "v": 1,
+      "width": 447,
+      "height": 447,
+      "bytes": 15018
     }
   }
 }
