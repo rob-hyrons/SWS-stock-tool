@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2027-01-01T19:33:56.093Z",
+  "updatedAt": "2027-01-01T19:37:28.901Z",
   "imageBaseUrl": "https://sws-stock-tool.rob-hyrons.workers.dev/images/",
   "images": {
     "AX017E0": {
@@ -1367,6 +1367,13 @@
       "width": 480,
       "height": 480,
       "bytes": 3516
+    },
+    "SD170NM": {
+      "file": "SD170NM.webp",
+      "v": 1,
+      "width": 300,
+      "height": 300,
+      "bytes": 4032
     }
   }
 }
