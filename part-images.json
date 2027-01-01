@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2027-01-01T22:02:41.779Z",
+  "updatedAt": "2027-01-01T22:11:36.527Z",
   "imageBaseUrl": "https://sws-stock-tool.rob-hyrons.workers.dev/images/",
   "images": {
     "AX017E0": {
@@ -1402,6 +1402,13 @@
       "width": 480,
       "height": 480,
       "bytes": 3516
+    },
+    "MK777F0": {
+      "file": "MK777F0.webp",
+      "v": 1,
+      "width": 189,
+      "height": 480,
+      "bytes": 17238
     }
   }
 }
