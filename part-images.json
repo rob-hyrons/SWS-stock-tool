@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2027-01-01T19:32:34.666Z",
+  "updatedAt": "2027-01-01T19:33:56.093Z",
   "imageBaseUrl": "https://sws-stock-tool.rob-hyrons.workers.dev/images/",
   "images": {
     "AX017E0": {
@@ -1360,6 +1360,13 @@
       "width": 200,
       "height": 106,
       "bytes": 2292
+    },
+    "SL777AW": {
+      "file": "SL777AW.webp",
+      "v": 1,
+      "width": 480,
+      "height": 480,
+      "bytes": 3516
     }
   }
 }
