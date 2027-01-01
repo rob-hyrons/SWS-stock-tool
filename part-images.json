@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2027-01-01T19:37:28.901Z",
+  "updatedAt": "2027-01-01T20:01:11.077Z",
   "imageBaseUrl": "https://sws-stock-tool.rob-hyrons.workers.dev/images/",
   "images": {
     "AX017E0": {
@@ -1374,6 +1374,13 @@
       "width": 300,
       "height": 300,
       "bytes": 4032
+    },
+    "BX780P0": {
+      "file": "BX780P0.webp",
+      "v": 1,
+      "width": 300,
+      "height": 300,
+      "bytes": 2758
     }
   }
 }
