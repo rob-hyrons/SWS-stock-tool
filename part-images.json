@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2027-01-01T18:11:12.833Z",
+  "updatedAt": "2027-01-01T18:11:57.996Z",
   "imageBaseUrl": "https://sws-stock-tool.rob-hyrons.workers.dev/images/",
   "images": {
     "AX017E0": {
@@ -1290,6 +1290,13 @@
       "width": 480,
       "height": 480,
       "bytes": 12816
+    },
+    "MT525M1": {
+      "file": "MT525M1.webp",
+      "v": 1,
+      "width": 173,
+      "height": 81,
+      "bytes": 2784
     }
   }
 }
