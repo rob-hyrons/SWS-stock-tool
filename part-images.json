@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2027-01-01T22:16:52.298Z",
+  "updatedAt": "2027-01-01T22:52:36.722Z",
   "imageBaseUrl": "https://sws-stock-tool.rob-hyrons.workers.dev/images/",
   "images": {
     "AX017E0": {
@@ -1423,6 +1423,20 @@
       "width": 255,
       "height": 113,
       "bytes": 2624
+    },
+    "AX015E0": {
+      "file": "AX015E0.webp",
+      "v": 1,
+      "width": 480,
+      "height": 480,
+      "bytes": 8082
+    },
+    "AX014E0": {
+      "file": "AX014E0.webp",
+      "v": 1,
+      "width": 480,
+      "height": 480,
+      "bytes": 19066
     }
   }
 }
