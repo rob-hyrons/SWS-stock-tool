@@ -51388,13 +51388,13 @@
       "cfDesc": "Metre",
       "rawCostPence": 97,
       "costGBP": 0.97,
-      "packQty": 0,
+      "packQty": 55,
       "rawUnitWeight": 0.06,
       "unitWeightKg": 0.06,
       "weightPerMetre": true,
       "allowPo": true,
       "excelPackQty": 0,
-      "packOverridden": false
+      "packOverridden": true
     },
     {
       "code": "GU061W0",
