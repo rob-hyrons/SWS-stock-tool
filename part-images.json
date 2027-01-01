@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2027-01-01T20:22:03.821Z",
+  "updatedAt": "2027-01-01T21:57:27.384Z",
   "imageBaseUrl": "https://sws-stock-tool.rob-hyrons.workers.dev/images/",
   "images": {
     "AX017E0": {
@@ -1388,6 +1388,20 @@
       "width": 480,
       "height": 480,
       "bytes": 4406
+    },
+    "BX750P0": {
+      "file": "BX750P0.webp",
+      "v": 1,
+      "width": 300,
+      "height": 300,
+      "bytes": 3494
+    },
+    "SL772WH": {
+      "file": "SL772WH.webp",
+      "v": 1,
+      "width": 480,
+      "height": 480,
+      "bytes": 3516
     }
   }
 }
