@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2027-01-01T20:11:49.241Z",
+  "updatedAt": "2027-01-01T20:19:27.286Z",
   "imageBaseUrl": "https://sws-stock-tool.rob-hyrons.workers.dev/images/",
   "images": {
     "AX017E0": {
@@ -1349,10 +1349,10 @@
     },
     "GU060W0": {
       "file": "GU060W0.webp",
-      "v": 2,
-      "width": 300,
-      "height": 300,
-      "bytes": 1454
+      "v": 3,
+      "width": 480,
+      "height": 428,
+      "bytes": 7474
     },
     "WI167WS": {
       "file": "WI167WS.webp",
