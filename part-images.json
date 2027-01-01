@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2027-01-01T21:57:27.384Z",
+  "updatedAt": "2027-01-01T22:02:41.779Z",
   "imageBaseUrl": "https://sws-stock-tool.rob-hyrons.workers.dev/images/",
   "images": {
     "AX017E0": {
@@ -1272,10 +1272,10 @@
     },
     "BX721A0": {
       "file": "BX721A0.webp",
-      "v": 1,
-      "width": 300,
-      "height": 300,
-      "bytes": 10548
+      "v": 2,
+      "width": 480,
+      "height": 227,
+      "bytes": 14942
     },
     "AX914S0": {
       "file": "AX914S0.webp",
