@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SWS Stock &amp; Information Hub</title>
-  <link rel="stylesheet" href="css/styles.css?v=4" />
+  <link rel="stylesheet" href="css/styles.css?v=5" />
 </head>
 <body>
   <header class="app-header">
@@ -14,7 +14,9 @@
     </div>
     <div class="header-actions">
       <input type="file" id="excelInput" accept=".xlsx,.xls,.csv" hidden />
+      <input type="file" id="lastIssuedInput" accept=".xlsx,.xls,.csv" hidden />
       <button type="button" class="btn btn-primary" id="importExcelBtn">&#128194; Import Excel (.xlsx)</button>
+      <button type="button" class="btn btn-secondary" id="importLastIssuedBtn" title="Import warehouse_stock.xlsx to merge Last Issued dates by Stock Code">&#128197; Import Last Issued (.xlsx)</button>
       <button type="button" class="btn btn-secondary" id="exportXlsxBtn">&#8681; Export XLSX</button>
       <button type="button" class="btn btn-secondary" id="exportZipBtn">&#128230; Download ZIP Bundle</button>
       <button type="button" class="btn btn-accent" id="openPublishModalBtn">&#9729; Publish Live (R2 / GitHub)</button>
@@ -50,7 +52,7 @@
 
   <section class="toolbar">
     <div class="search-wrap">
-      <input type="search" id="searchInput" placeholder="Search stock code, description, supplier..." />
+      <input type="search" id="searchInput" placeholder="Search stock code, description, extended description, supplier..." />
     </div>
     <div class="filter-wrap">
       <select id="filterSelect">
@@ -59,6 +61,8 @@
         <option value="missing_img">Missing Image</option>
         <option value="with_pdf">With PDF Drawing</option>
         <option value="missing_pdf">Missing PDF Drawing</option>
+        <option value="with_ext_desc">With Extended Description</option>
+        <option value="stale_24m">Last Issued &gt; 24 Months Ago</option>
         <option value="pack_items">With Pack Divisor (&gt;1)</option>
         <option value="pending">Pending Publish</option>
         <option value="linear">Linear (kg/m)</option>
@@ -85,6 +89,7 @@
           <th style="width:60px;">Image</th>
           <th style="width:115px;">Code</th>
           <th>Description</th>
+          <th style="min-width:210px;">Extended Description</th>
           <th style="width:95px;">Supplier</th>
           <th style="width:105px;">Unit / Pack</th>
           <th class="num" style="width:72px;">Len (m)</th>
@@ -92,6 +97,7 @@
           <th class="num" style="width:98px;" title="Override pack count/divisor (e.g. 10000 for box of 10,000)">Pack Divisor</th>
           <th class="num" style="width:90px;">Each (&pound;)</th>
           <th class="num" style="width:102px;">Weight</th>
+          <th style="width:98px;">Last Issued</th>
           <th style="width:110px;">Drawing PDF</th>
           <th style="width:82px;">Status</th>
           <th style="width:96px;">Action</th>
@@ -244,8 +250,8 @@
 
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.2/dist/jszip.min.js"></script>
-  <script src="js/excel-to-json.js?v=2"></script>
-  <script src="js/storage.js?v=5"></script>
-  <script src="js/app.js?v=5"></script>
+  <script src="js/excel-to-json.js?v=3"></script>
+  <script src="js/storage.js?v=6"></script>
+  <script src="js/app.js?v=6"></script>
 </body>
 </html>

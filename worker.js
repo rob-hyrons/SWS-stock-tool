@@ -99,7 +99,8 @@ export default {
           path === "/stock-data.json" ||
           path === "/part-images.json" ||
           path === "/part-pdfs.json" ||
-          path === "/pack-overrides.json"
+          path === "/pack-overrides.json" ||
+          path === "/stock-extras.json"
         )
       ) {
         if (!env.STOCK_BUCKET) return jsonResponse({ error: "STOCK_BUCKET not bound" }, 500);
@@ -237,6 +238,15 @@ export default {
           });
           results.r2.push("pack-overrides.json");
           results.github.push(await githubUpsertFile(env, "pack-overrides.json", ovJson, "Update pack-overrides.json"));
+        }
+
+        if (payload.stockExtras) {
+          const extJson = JSON.stringify(payload.stockExtras, null, 2);
+          await env.STOCK_BUCKET.put("stock-extras.json", extJson, {
+            httpMetadata: { contentType: "application/json; charset=utf-8" }
+          });
+          results.r2.push("stock-extras.json");
+          results.github.push(await githubUpsertFile(env, "stock-extras.json", extJson, "Update stock-extras.json"));
         }
 
         return jsonResponse({ ok: true, results });
