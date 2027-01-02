@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2027-01-02T14:12:08.410Z",
+  "updatedAt": "2027-01-02T14:15:48.384Z",
   "imageBaseUrl": "https://sws-stock-tool.rob-hyrons.workers.dev/images/",
   "images": {
     "AX017E0": {
@@ -1458,6 +1458,13 @@
       "width": 480,
       "height": 374,
       "bytes": 6632
+    },
+    "BS060PC": {
+      "file": "BS060PC.webp",
+      "v": 1,
+      "width": 480,
+      "height": 480,
+      "bytes": 6788
     }
   }
 }
