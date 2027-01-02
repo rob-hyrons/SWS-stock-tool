@@ -14,9 +14,13 @@
     imageIndex: { schemaVersion: 1, updatedAt: null, imageBaseUrl: "", images: {} },
     pdfIndex: { schemaVersion: 1, updatedAt: null, pdfBaseUrl: "", pdfs: {} },
     packOverrides: {},
+    extendedDescs: {},
+    lastIssuedMap: {},
     pendingCodes: new Set(),
     pendingPdfCodes: new Set(),
     pendingOverrideCodes: new Set(),
+    pendingExtCodes: new Set(),
+    pendingLastIssuedCount: 0,
     diffMap: new Map(),
     settings: {
       workerUrl: "",
@@ -99,9 +103,12 @@
     }
   }
 
-  function applyPackOverridesToStockData() {
+  function applyOverridesToStockData() {
     if (!state.stockData || !Array.isArray(state.stockData.items)) return;
     const ov = state.packOverrides || {};
+    const exts = state.extendedDescs || {};
+    const dates = state.lastIssuedMap || {};
+
     for (const item of state.stockData.items) {
       if (item.excelPackQty === undefined) {
         item.excelPackQty = item.packOverridden ? 0 : (item.packQty || 0);
@@ -114,6 +121,18 @@
         item.packQty = item.excelPackQty || 0;
         item.packOverridden = false;
       }
+
+      if (exts[item.code] !== undefined) {
+        item.extendedDesc = exts[item.code];
+      } else if (item.extendedDesc === undefined) {
+        item.extendedDesc = "";
+      }
+
+      if (dates[item.code]) {
+        item.lastIssued = dates[item.code];
+      } else if (item.lastIssued === undefined) {
+        item.lastIssued = "";
+      }
     }
   }
 
@@ -123,9 +142,12 @@
     const savedImages = await idbGet("meta", "imageIndex");
     const savedPdfs = await idbGet("meta", "pdfIndex");
     const savedOverrides = await idbGet("meta", "packOverrides");
+    const savedExtras = await idbGet("meta", "stockExtras");
     const savedPending = await idbGet("meta", "pendingCodes");
     const savedPendingPdfs = await idbGet("meta", "pendingPdfCodes");
     const savedPendingOv = await idbGet("meta", "pendingOverrideCodes");
+    const savedPendingExt = await idbGet("meta", "pendingExtCodes");
+    const savedPendingDates = await idbGet("meta", "pendingLastIssuedCount");
     const savedSettings = await idbGet("meta", "settings");
 
     if (savedSettings) {
@@ -141,6 +163,17 @@
       }
     }
 
+    if (savedExtras && typeof savedExtras === "object") {
+      state.extendedDescs = savedExtras.extendedDescs || {};
+      state.lastIssuedMap = savedExtras.lastIssued || {};
+    } else {
+      const remoteExtras = await tryFetchJson("stock-extras.json");
+      if (remoteExtras && typeof remoteExtras === "object") {
+        state.extendedDescs = remoteExtras.extendedDescs || {};
+        state.lastIssuedMap = remoteExtras.lastIssued || {};
+      }
+    }
+
     if (savedStock) {
       state.stockData = savedStock;
     } else {
@@ -150,7 +183,7 @@
       }
     }
 
-    applyPackOverridesToStockData();
+    applyOverridesToStockData();
 
     if (savedImages && savedImages.images) {
       state.imageIndex = savedImages;
@@ -173,13 +206,29 @@
     if (Array.isArray(savedPending)) state.pendingCodes = new Set(savedPending);
     if (Array.isArray(savedPendingPdfs)) state.pendingPdfCodes = new Set(savedPendingPdfs);
     if (Array.isArray(savedPendingOv)) state.pendingOverrideCodes = new Set(savedPendingOv);
+    if (Array.isArray(savedPendingExt)) state.pendingExtCodes = new Set(savedPendingExt);
+    if (typeof savedPendingDates === "number") state.pendingLastIssuedCount = savedPendingDates;
+  }
+
+  async function persistExtras() {
+    await idbPut("meta", "stockExtras", {
+      extendedDescs: state.extendedDescs,
+      lastIssued: state.lastIssuedMap
+    });
   }
 
   async function saveStockData(newStockData) {
     const prevItems = state.stockData ? state.stockData.items : [];
     state.diffMap = StockHub.Excel.diffStockItems(newStockData.items, prevItems);
+
+    // Preserve any lastIssued dates found directly inside the imported Excel
+    for (const it of newStockData.items) {
+      if (it.lastIssued) state.lastIssuedMap[it.code] = it.lastIssued;
+    }
+
     state.stockData = newStockData;
-    applyPackOverridesToStockData();
+    applyOverridesToStockData();
+    await persistExtras();
     await idbPut("meta", "stockData", state.stockData);
   }
 
@@ -192,7 +241,7 @@
     } else {
       delete state.packOverrides[key];
     }
-    applyPackOverridesToStockData();
+    applyOverridesToStockData();
     state.pendingOverrideCodes.add(key);
 
     await idbPut("meta", "packOverrides", state.packOverrides);
@@ -200,6 +249,42 @@
     await idbPut("meta", "pendingOverrideCodes", Array.from(state.pendingOverrideCodes));
 
     return state.stockData?.items.find(i => i.code === key) || null;
+  }
+
+  async function setExtendedDesc(code, text) {
+    const key = String(code || "").trim().toUpperCase();
+    if (!key) return null;
+    const clean = String(text ?? "").trim();
+    if (clean) {
+      state.extendedDescs[key] = clean;
+    } else {
+      delete state.extendedDescs[key];
+    }
+    applyOverridesToStockData();
+    state.pendingExtCodes.add(key);
+
+    await persistExtras();
+    if (state.stockData) await idbPut("meta", "stockData", state.stockData);
+    await idbPut("meta", "pendingExtCodes", Array.from(state.pendingExtCodes));
+
+    return state.stockData?.items.find(i => i.code === key) || null;
+  }
+
+  async function mergeLastIssuedMap(newMap) {
+    let matched = 0;
+    const itemSet = new Set((state.stockData?.items || []).map(i => i.code));
+    for (const [code, iso] of Object.entries(newMap || {})) {
+      if (!iso) continue;
+      state.lastIssuedMap[code] = iso;
+      if (itemSet.has(code)) matched++;
+    }
+    applyOverridesToStockData();
+    state.pendingLastIssuedCount = matched;
+
+    await persistExtras();
+    if (state.stockData) await idbPut("meta", "stockData", state.stockData);
+    await idbPut("meta", "pendingLastIssuedCount", state.pendingLastIssuedCount);
+    return { totalInFile: Object.keys(newMap || {}).length, matched };
   }
 
   async function saveSettings(newSettings) {
@@ -476,6 +561,10 @@
     zip.file("part-images.json", JSON.stringify(state.imageIndex, null, 2));
     zip.file("part-pdfs.json", JSON.stringify(state.pdfIndex, null, 2));
     zip.file("pack-overrides.json", JSON.stringify(state.packOverrides, null, 2));
+    zip.file("stock-extras.json", JSON.stringify({
+      extendedDescs: state.extendedDescs,
+      lastIssued: state.lastIssuedMap
+    }, null, 2));
 
     const imgFolder = zip.folder("images");
     for (const [code, meta] of Object.entries(state.imageIndex.images || {})) {
@@ -510,7 +599,7 @@
     if (!token) throw new Error("Enter your Admin Passkey first.");
 
     state.pdfIndex.pdfBaseUrl = derivePdfBaseUrl();
-    applyPackOverridesToStockData();
+    applyOverridesToStockData();
 
     const pendingImgs = Array.from(state.pendingCodes);
     log(`Uploading ${pendingImgs.length} pending image(s)...`);
@@ -584,7 +673,7 @@
       }
     }
 
-    log("Publishing stock-data.json, part-images.json, part-pdfs.json & pack-overrides.json...");
+    log("Publishing stock-data.json, part-images.json, part-pdfs.json, pack-overrides.json & stock-extras.json...");
     const pubResp = await fetch(`${workerUrl}/api/publish`, {
       method: "POST",
       headers: {
@@ -595,7 +684,11 @@
         stockData: state.stockData,
         partImages: state.imageIndex,
         partPdfs: state.pdfIndex,
-        packOverrides: state.packOverrides
+        packOverrides: state.packOverrides,
+        stockExtras: {
+          extendedDescs: state.extendedDescs,
+          lastIssued: state.lastIssuedMap
+        }
       })
     });
     if (!pubResp.ok) {
@@ -605,9 +698,13 @@
     state.pendingCodes.clear();
     state.pendingPdfCodes.clear();
     state.pendingOverrideCodes.clear();
+    state.pendingExtCodes.clear();
+    state.pendingLastIssuedCount = 0;
     await idbPut("meta", "pendingCodes", []);
     await idbPut("meta", "pendingPdfCodes", []);
     await idbPut("meta", "pendingOverrideCodes", []);
+    await idbPut("meta", "pendingExtCodes", []);
+    await idbPut("meta", "pendingLastIssuedCount", 0);
     log("✓ Live publish complete!");
   }
 
@@ -645,9 +742,13 @@
     state.imageIndex = { schemaVersion: 1, updatedAt: null, imageBaseUrl: "", images: {} };
     state.pdfIndex = { schemaVersion: 1, updatedAt: null, pdfBaseUrl: "", pdfs: {} };
     state.packOverrides = {};
+    state.extendedDescs = {};
+    state.lastIssuedMap = {};
     state.pendingCodes.clear();
     state.pendingPdfCodes.clear();
     state.pendingOverrideCodes.clear();
+    state.pendingExtCodes.clear();
+    state.pendingLastIssuedCount = 0;
     state.diffMap.clear();
   }
 
@@ -656,6 +757,8 @@
     getState: () => state,
     saveStockData,
     setPackOverride,
+    setExtendedDesc,
+    mergeLastIssuedMap,
     saveSettings,
     setPartImage,
     removePartImage,

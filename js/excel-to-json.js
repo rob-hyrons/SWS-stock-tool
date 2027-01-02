@@ -22,6 +22,48 @@
     return !["false", "0", "no", "n", "off", "disabled"].includes(s);
   }
 
+  function parseExcelDateISO(val) {
+    if (val === undefined || val === null || val === "") return "";
+    if (val instanceof Date && !isNaN(val.getTime())) {
+      return val.toISOString().slice(0, 10);
+    }
+    if (typeof val === "number" && val > 15000 && val < 90000) {
+      const d = new Date(Math.round((val - 25569) * 86400 * 1000));
+      return isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
+    }
+    const s = String(val).trim();
+    if (!s) return "";
+
+    // ISO YYYY-MM-DD
+    let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) {
+      return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+    }
+
+    // DD-Mon-YY or DD-Mon-YYYY (e.g. 12-Jan-24)
+    const months = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+    m = s.match(/^(\d{1,2})[-\s]([A-Za-z]{3})[-\s](\d{2,4})$/);
+    if (m) {
+      const mon = months[m[2].toLowerCase()];
+      if (mon) {
+        let yr = parseInt(m[3], 10);
+        if (yr < 100) yr += yr >= 70 ? 1900 : 2000;
+        return `${yr}-${String(mon).padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+      }
+    }
+
+    // UK DD/MM/YYYY or DD/MM/YY
+    m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+    if (m) {
+      let yr = parseInt(m[3], 10);
+      if (yr < 100) yr += yr >= 70 ? 1900 : 2000;
+      return `${yr}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+    }
+
+    const parsed = new Date(s);
+    return !isNaN(parsed.getTime()) ? parsed.toISOString().slice(0, 10) : "";
+  }
+
   function extractStockLengthM(desc) {
     const m = String(desc || "").match(/(\d+(?:\.\d+)?)\s*m\b(?!m)/i);
     if (m) {
@@ -104,6 +146,7 @@
       return fallbackIdx;
     };
 
+    const colLastIssued = findCol(["last issued", "last_issued", "last updated", "cn_lastiss"], -1);
     const items = [];
     const seen = new Set();
 
@@ -143,6 +186,7 @@
         items.push({
           code,
           desc,
+          extendedDesc: "",
           supplier: String(row[colFact] ?? "").trim(),
           lengthM,
           cfName,
@@ -155,7 +199,8 @@
           rawUnitWeight: rawUnitW,
           unitWeightKg,
           weightPerMetre,
-          allowPo: parseAllowFlag(row[colAllowPo])
+          allowPo: parseAllowFlag(row[colAllowPo]),
+          lastIssued: colLastIssued >= 0 ? parseExcelDateISO(row[colLastIssued]) : ""
         });
       }
     } else {
@@ -179,6 +224,7 @@
         items.push({
           code,
           desc,
+          extendedDesc: "",
           supplier: "",
           lengthM: extractStockLengthM(desc),
           cfName: stockType,
@@ -191,7 +237,8 @@
           rawUnitWeight: 0,
           unitWeightKg: 0,
           weightPerMetre: isPerMetreText(stockType),
-          allowPo: parseAllowFlag(row[colAllowSales])
+          allowPo: parseAllowFlag(row[colAllowSales]),
+          lastIssued: colLastIssued >= 0 ? parseExcelDateISO(row[colLastIssued]) : ""
         });
       }
     }
@@ -204,6 +251,43 @@
       count: items.length,
       items
     };
+  }
+
+  function parseLastIssuedMap(wb) {
+    const info = findStockSheetInfo(wb);
+    if (!info) {
+      throw new Error("Could not find 'Stock Reference' or 'cn_ref' column in workbook.");
+    }
+    const rawRows = info.rows;
+    const hdr = rawRows[info.headerRowIdx].map(h => norm(h));
+    const findCol = (needles, fallbackIdx) => {
+      const list = Array.isArray(needles) ? needles : [needles];
+      for (const n of list) {
+        const idx = hdr.findIndex(h => h === n || h.includes(n));
+        if (idx >= 0) return idx;
+      }
+      return fallbackIdx;
+    };
+
+    const colRef = findCol(["stock reference", "cn_ref", "code"], 0);
+    const colLast = findCol(["last issued", "last_issued", "last updated", "last_updated", "cn_lastiss"], -1);
+    if (colLast < 0) {
+      throw new Error("Could not find a 'Last Issued' or 'Last Updated' column in this file.");
+    }
+
+    const map = {};
+    let count = 0;
+    for (let r = info.headerRowIdx + 1; r < rawRows.length; r++) {
+      const row = rawRows[r];
+      const code = String(row[colRef] ?? "").trim().toUpperCase();
+      if (!code) continue;
+      const iso = parseExcelDateISO(row[colLast]);
+      if (iso) {
+        map[code] = iso;
+        count++;
+      }
+    }
+    return { map, count };
   }
 
   function diffStockItems(newItems, oldItems) {
@@ -230,6 +314,7 @@
 
   StockHub.Excel = {
     parseWorkbook,
+    parseLastIssuedMap,
     diffStockItems
   };
 })(window);

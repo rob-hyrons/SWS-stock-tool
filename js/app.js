@@ -17,6 +17,8 @@
   const els = {
     excelInput: document.getElementById("excelInput"),
     importExcelBtn: document.getElementById("importExcelBtn"),
+    lastIssuedInput: document.getElementById("lastIssuedInput"),
+    importLastIssuedBtn: document.getElementById("importLastIssuedBtn"),
     exportXlsxBtn: document.getElementById("exportXlsxBtn"),
     exportZipBtn: document.getElementById("exportZipBtn"),
     openPublishModalBtn: document.getElementById("openPublishModalBtn"),
@@ -113,6 +115,15 @@
     return n.toFixed(2);
   }
 
+  function isOlderThanMonths(isoDate, months) {
+    if (!isoDate) return false;
+    const d = new Date(isoDate + "T00:00:00Z");
+    if (isNaN(d.getTime())) return false;
+    const cutoff = new Date();
+    cutoff.setUTCMonth(cutoff.getUTCMonth() - months);
+    return d < cutoff;
+  }
+
   function appendLog(line) {
     els.publishLog.classList.remove("hidden");
     els.publishLog.textContent += line + "\n";
@@ -124,9 +135,12 @@
     const itemCount = st.stockData ? st.stockData.items.length : 0;
     const imgCount = Object.keys(st.imageIndex.images || {}).length;
     const pdfCount = Object.keys(st.pdfIndex.pdfs || {}).length;
+    const extCount = Object.keys(st.extendedDescs || {}).length;
     els.publishSummary.innerHTML = `
-      <strong>Ready to publish:</strong> ${itemCount} items &bull; ${imgCount} images &bull; ${pdfCount} PDFs &bull;
-      <strong>${st.pendingCodes.size}</strong> img(s), <strong>${st.pendingPdfCodes.size}</strong> PDF(s), <strong>${st.pendingOverrideCodes.size}</strong> pack change(s) pending.
+      <strong>Ready to publish:</strong> ${itemCount} items &bull; ${imgCount} images &bull; ${pdfCount} PDFs &bull; ${extCount} ext. desc(s) &bull;
+      <strong>${st.pendingCodes.size}</strong> img(s), <strong>${st.pendingPdfCodes.size}</strong> PDF(s),
+      <strong>${st.pendingOverrideCodes.size}</strong> pack, <strong>${st.pendingExtCodes.size}</strong> ext. desc,
+      <strong>${st.pendingLastIssuedCount || 0}</strong> date(s) pending.
     `;
   }
 
@@ -153,7 +167,12 @@
     els.statWithImg.textContent = withImg;
     els.statMissingImg.textContent = Math.max(0, items.length - withImg);
     els.statWithPdf.textContent = withPdf;
-    els.statPending.textContent = st.pendingCodes.size + st.pendingPdfCodes.size + st.pendingOverrideCodes.size;
+    els.statPending.textContent =
+      st.pendingCodes.size +
+      st.pendingPdfCodes.size +
+      st.pendingOverrideCodes.size +
+      st.pendingExtCodes.size +
+      (st.pendingLastIssuedCount > 0 ? 1 : 0);
     syncStatPillActive();
   }
 
@@ -167,16 +186,21 @@
 
     return items.filter(it => {
       if (q) {
-        const hay = `${it.code} ${it.desc} ${it.supplier}`.toLowerCase();
+        const hay = `${it.code} ${it.desc} ${it.extendedDesc || ""} ${it.supplier}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       if (flt === "with_img") return !!imgs[it.code];
       if (flt === "missing_img") return !imgs[it.code];
       if (flt === "with_pdf") return !!pdfs[it.code];
       if (flt === "missing_pdf") return !pdfs[it.code];
+      if (flt === "with_ext_desc") return !!(it.extendedDesc && it.extendedDesc.trim());
+      if (flt === "stale_24m") return isOlderThanMonths(it.lastIssued, 24);
       if (flt === "pack_items") return (it.packQty || 0) > 1;
       if (flt === "pending") {
-        return st.pendingCodes.has(it.code) || st.pendingPdfCodes.has(it.code) || st.pendingOverrideCodes.has(it.code);
+        return st.pendingCodes.has(it.code) ||
+          st.pendingPdfCodes.has(it.code) ||
+          st.pendingOverrideCodes.has(it.code) ||
+          st.pendingExtCodes.has(it.code);
       }
       if (flt === "linear") return it.weightPerMetre;
       if (flt === "discrete") return !it.weightPerMetre;
@@ -216,7 +240,10 @@
     const rowsHtml = slice.map(it => {
       const hasImg = !!imgs[it.code];
       const hasPdf = !!pdfs[it.code];
-      const isPending = st.pendingCodes.has(it.code) || st.pendingPdfCodes.has(it.code) || st.pendingOverrideCodes.has(it.code);
+      const isPending = st.pendingCodes.has(it.code) ||
+        st.pendingPdfCodes.has(it.code) ||
+        st.pendingOverrideCodes.has(it.code) ||
+        st.pendingExtCodes.has(it.code);
       const diff = st.diffMap.get(it.code);
 
       let statusBadges = "";
@@ -232,6 +259,13 @@
         ? `${it.unitWeightKg.toFixed(3)} ${it.weightPerMetre ? "kg/m" : "kg/ea"}`
         : "-";
 
+      const dateVal = it.lastIssued || "";
+      const dateHtml = dateVal
+        ? (isOlderThanMonths(dateVal, 24)
+            ? `<span class="date-stale" title="Last issued > 24 months ago">${esc(dateVal)}</span>`
+            : `<span>${esc(dateVal)}</span>`)
+        : `<span class="muted">-</span>`;
+
       const pdfCellHtml = hasPdf
         ? `<div class="pdf-cell-actions">
              <button type="button" class="btn-pdf-view" data-view-pdf="${esc(it.code)}" title="Open drawing PDF in new tab">&#128196; View</button>
@@ -241,6 +275,7 @@
 
       const eachVal = formatEachCost(calcEffectiveEach(it));
       const divVal = it.packQty > 1 ? it.packQty : "";
+      const extVal = it.extendedDesc || "";
 
       return `
         <tr data-code="${esc(it.code)}">
@@ -251,6 +286,9 @@
           </td>
           <td><span class="code-chip">${esc(it.code)}</span></td>
           <td>${esc(it.desc)}</td>
+          <td>
+            <input type="text" class="ext-desc-input ${extVal ? "has-ext" : ""}" data-ext-code="${esc(it.code)}" value="${esc(extVal)}" placeholder="Add extended description..." />
+          </td>
           <td>${esc(it.supplier || "-")}</td>
           <td>${unitTxt}</td>
           <td class="num">${it.lengthM > 0 ? it.lengthM.toFixed(2) : "-"}</td>
@@ -260,6 +298,7 @@
           </td>
           <td class="num each-cost-cell" data-each-code="${esc(it.code)}"><strong>${eachVal}</strong></td>
           <td class="num">${weightTxt}</td>
+          <td class="date-cell">${dateHtml}</td>
           <td>${pdfCellHtml}</td>
           <td>${statusBadges}</td>
           <td>
@@ -271,7 +310,7 @@
       `;
     }).join("");
 
-    els.stockTbody.innerHTML = rowsHtml || `<tr><td colspan="13" style="text-align:center;padding:24px;color:var(--muted);">No matching items found.</td></tr>`;
+    els.stockTbody.innerHTML = rowsHtml || `<tr><td colspan="15" style="text-align:center;padding:24px;color:var(--muted);">No matching items found.</td></tr>`;
 
     const imgEls = els.stockTbody.querySelectorAll("img[data-lazy-code]");
     for (const imgEl of imgEls) {
@@ -310,6 +349,7 @@
       return {
         "cn_ref": it.code,
         "cn_desc": it.desc,
+        "Extended Description": it.extendedDesc || "",
         "cn_fact": it.supplier || "",
         "length": it.lengthM || 0,
         "cf_name": it.cfName || "",
@@ -317,6 +357,7 @@
         "cn_cost": it.rawCostPence,
         "cn_unitw": it.rawUnitWeight,
         "cn_allowpo": it.allowPo ? "TRUE" : "FALSE",
+        "Last Issued": it.lastIssued || "",
         "Pack Cost (£)": it.costGBP,
         "Pack Divisor": it.packQty || 1,
         "Each (£)": calcEffectiveEach(it),
@@ -347,6 +388,23 @@
       await renderTable();
     } catch (err) {
       alert("Excel import failed: " + err.message);
+    }
+  }
+
+  async function handleLastIssuedFile(file) {
+    if (typeof XLSX === "undefined") {
+      alert("SheetJS library failed to load.");
+      return;
+    }
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(new Uint8Array(buf), { type: "array" });
+      const { map, count } = Excel.parseLastIssuedMap(wb);
+      const res = await Store.mergeLastIssuedMap(map);
+      await renderTable();
+      alert(`Merged Last Issued dates: ${res.matched} matched to current stock items (out of ${count} dated rows). Remember to click "Publish Live" to save to R2/GitHub.`);
+    } catch (err) {
+      alert("Last Issued import failed: " + err.message);
     }
   }
 
@@ -505,6 +563,12 @@
     e.target.value = "";
   });
 
+  els.importLastIssuedBtn.addEventListener("click", () => els.lastIssuedInput.click());
+  els.lastIssuedInput.addEventListener("change", (e) => {
+    if (e.target.files?.[0]) handleLastIssuedFile(e.target.files[0]);
+    e.target.value = "";
+  });
+
   els.exportXlsxBtn.addEventListener("click", exportXlsx);
 
   els.exportZipBtn.addEventListener("click", async () => {
@@ -540,22 +604,33 @@
     const file = e.dataTransfer.files?.[0];
     if (!file) return;
     if (/\.json$/i.test(file.name)) handleJsonFile(file);
+    else if (/warehouse/i.test(file.name) && Store.getState().stockData?.items?.length) handleLastIssuedFile(file);
     else handleExcelFile(file);
   });
 
-  // Live Pack Divisor edit
+  // Live Pack Divisor & Extended Description edits
   els.stockTbody.addEventListener("input", async (e) => {
-    const inp = e.target.closest("input.pack-input");
-    if (!inp) return;
-    const code = inp.dataset.packCode;
-    const updatedItem = await Store.setPackOverride(code, inp.value);
-    if (updatedItem) {
-      inp.classList.toggle("pack-overridden", updatedItem.packOverridden);
-      const tr = inp.closest("tr");
-      const eachCell = tr?.querySelector(".each-cost-cell");
-      if (eachCell) {
-        eachCell.innerHTML = `<strong>${formatEachCost(calcEffectiveEach(updatedItem))}</strong>`;
+    const packInp = e.target.closest("input.pack-input");
+    if (packInp) {
+      const code = packInp.dataset.packCode;
+      const updatedItem = await Store.setPackOverride(code, packInp.value);
+      if (updatedItem) {
+        packInp.classList.toggle("pack-overridden", updatedItem.packOverridden);
+        const tr = packInp.closest("tr");
+        const eachCell = tr?.querySelector(".each-cost-cell");
+        if (eachCell) {
+          eachCell.innerHTML = `<strong>${formatEachCost(calcEffectiveEach(updatedItem))}</strong>`;
+        }
+        updateStats();
       }
+      return;
+    }
+
+    const extInp = e.target.closest("input.ext-desc-input");
+    if (extInp) {
+      const code = extInp.dataset.extCode;
+      await Store.setExtendedDesc(code, extInp.value);
+      extInp.classList.toggle("has-ext", !!extInp.value.trim());
       updateStats();
     }
   });
